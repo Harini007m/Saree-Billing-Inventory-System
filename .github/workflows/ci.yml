@@ -1,0 +1,44 @@
+
+name: Flask CI Pipeline
+
+# Trigger workflow on pushes and pull requests
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-and-test:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # Step 1: Download repository code
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # Step 2: Set up Python
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # Step 3: Install dependencies
+      - name: Install Dependencies
+        run: |
+          pip install -r app/requirements.txt
+
+      # Step 4: Run automated tests
+      - name: Run Tests
+        run: |
+          pytest app/test_app.py -v
+
+      # Step 5: Build Docker image
+      - name: Build Docker Image
+        run: |
+          docker build -t devops-demo:ci .
