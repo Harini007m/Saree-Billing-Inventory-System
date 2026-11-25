@@ -1,44 +1,62 @@
 
-name: Flask CI Pipeline
+name: Flask CI and ECR Pipeline
 
-# Trigger workflow on pushes and pull requests
 on:
   push:
     branches:
       - main
-
   pull_request:
     branches:
       - main
 
-jobs:
-  build-and-test:
+permissions:
+  contents: read
+  id-token: write
 
+jobs:
+  build-and-push:
     runs-on: ubuntu-latest
 
     steps:
-
-      # Step 1: Download repository code
-      - name: Checkout Code
+      - name: Checkout source code
         uses: actions/checkout@v4
 
-      # Step 2: Set up Python
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
-      # Step 3: Install dependencies
-      - name: Install Dependencies
+      - name: Install dependencies
         run: |
           pip install -r app/requirements.txt
 
-      # Step 4: Run automated tests
-      - name: Run Tests
+      - name: Run Python tests
         run: |
           pytest app/test_app.py -v
 
-      # Step 5: Build Docker image
-      - name: Build Docker Image
+      - name: Build Docker image
         run: |
           docker build -t devops-demo:ci .
+
+      - name: Configure AWS credentials
+        if: github.event_name == 'push'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      - name: Login to Amazon ECR
+        if: github.event_name == 'push'
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag and push image to ECR
+        if: github.event_name == 'push'
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: aws-devops-pipeline
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+
