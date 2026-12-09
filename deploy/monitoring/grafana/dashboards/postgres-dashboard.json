@@ -1,0 +1,111 @@
+{
+  "__inputs": [],
+  "__requires": [
+    {"type": "grafana", "id": "grafana", "name": "Grafana", "version": "10.0.0"},
+    {"type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "1.0.0"},
+    {"type": "panel", "id": "timeseries", "name": "Time series", "version": ""},
+    {"type": "panel", "id": "stat", "name": "Stat", "version": ""},
+    {"type": "panel", "id": "gauge", "name": "Gauge", "version": ""}
+  ],
+  "annotations": {"list": []},
+  "description": "PostgreSQL — connections, query rate, cache hit ratio (requires pg_exporter sidecar)",
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Active Connections",
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "expr": "pg_stat_database_numbackends{datname=\"saree_billing\"}",
+        "legendFormat": "connections"
+      }],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}}
+    },
+    {
+      "id": 2,
+      "type": "gauge",
+      "title": "Cache Hit Ratio (%)",
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "expr": "100 * pg_stat_database_blks_hit{datname=\"saree_billing\"} / (pg_stat_database_blks_hit{datname=\"saree_billing\"} + pg_stat_database_blks_read{datname=\"saree_billing\"} + 1)",
+        "legendFormat": "hit %"
+      }],
+      "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "thresholds": {"steps": [{"color": "red", "value": 0}, {"color": "yellow", "value": 90}, {"color": "green", "value": 95}]}}}
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "DB Size",
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "expr": "pg_database_size_bytes{datname=\"saree_billing\"}",
+        "legendFormat": "size"
+      }],
+      "fieldConfig": {"defaults": {"unit": "bytes"}}
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Deadlocks",
+      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "expr": "increase(pg_stat_database_deadlocks{datname=\"saree_billing\"}[1h])",
+        "legendFormat": "deadlocks/hr"
+      }],
+      "options": {"colorMode": "value"},
+      "fieldConfig": {"defaults": {"thresholds": {"steps": [{"color": "green", "value": 0}, {"color": "red", "value": 1}]}}}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Transactions per Second",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "targets": [
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "expr": "rate(pg_stat_database_xact_commit{datname=\"saree_billing\"}[5m])",
+          "legendFormat": "commits/s"
+        },
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "expr": "rate(pg_stat_database_xact_rollback{datname=\"saree_billing\"}[5m])",
+          "legendFormat": "rollbacks/s"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "ops"}}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Rows Read / Written",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "targets": [
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "expr": "rate(pg_stat_database_tup_fetched{datname=\"saree_billing\"}[5m])",
+          "legendFormat": "rows fetched/s"
+        },
+        {
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "expr": "rate(pg_stat_database_tup_inserted{datname=\"saree_billing\"}[5m])",
+          "legendFormat": "rows inserted/s"
+        }
+      ],
+      "fieldConfig": {"defaults": {"unit": "rowsps"}}
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 38,
+  "tags": ["saree-billing", "postgres"],
+  "time": {"from": "now-1h", "to": "now"},
+  "title": "Saree Billing — PostgreSQL Dashboard",
+  "uid": "saree-postgres",
+  "version": 1
+}

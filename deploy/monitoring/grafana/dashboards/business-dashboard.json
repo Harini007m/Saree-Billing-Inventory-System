@@ -1,0 +1,111 @@
+{
+  "__inputs": [],
+  "__requires": [
+    {"type": "grafana", "id": "grafana", "name": "Grafana", "version": "10.0.0"},
+    {"type": "datasource", "id": "prometheus", "name": "Prometheus", "version": "1.0.0"},
+    {"type": "panel", "id": "timeseries", "name": "Time series", "version": ""},
+    {"type": "panel", "id": "stat", "name": "Stat", "version": ""},
+    {"type": "panel", "id": "barchart", "name": "Bar chart", "version": ""}
+  ],
+  "annotations": {"list": []},
+  "description": "Saree Billing Business Metrics — bills, revenue, discounts, GST",
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Bills Created (today)",
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "expr": "increase(bills_created_total{job=\"saree-billing-api\"}[24h])",
+        "legendFormat": "bills"
+      }],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value"}
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Revenue Today (₹)",
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "expr": "increase(revenue_paise_total{job=\"saree-billing-api\"}[24h]) / 100",
+        "legendFormat": "₹"
+      }],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value"},
+      "fieldConfig": {"defaults": {"unit": "currencyINR"}}
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Discounts Given Today (₹)",
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "expr": "increase(discount_paise_total{job=\"saree-billing-api\"}[24h]) / 100",
+        "legendFormat": "₹"
+      }],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value"},
+      "fieldConfig": {"defaults": {"unit": "currencyINR"}}
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "GST Collected Today (₹)",
+      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "expr": "increase(gst_paise_total{job=\"saree-billing-api\"}[24h]) / 100",
+        "legendFormat": "₹"
+      }],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "value"},
+      "fieldConfig": {"defaults": {"unit": "currencyINR"}}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Bills per Hour",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "expr": "increase(bills_created_total{job=\"saree-billing-api\"}[1h])",
+        "legendFormat": "bills/hr"
+      }],
+      "fieldConfig": {"defaults": {"unit": "short"}}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Revenue Trend (₹ per hour)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "expr": "increase(revenue_paise_total{job=\"saree-billing-api\"}[1h]) / 100",
+        "legendFormat": "₹/hr"
+      }],
+      "fieldConfig": {"defaults": {"unit": "currencyINR"}}
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Stock Deductions (units/hr)",
+      "gridPos": {"h": 6, "w": 24, "x": 0, "y": 12},
+      "targets": [{
+        "datasource": {"type": "prometheus", "uid": "prometheus"},
+        "expr": "increase(stock_deductions_total{job=\"saree-billing-api\"}[1h])",
+        "legendFormat": "{{material}} deductions/hr"
+      }],
+      "fieldConfig": {"defaults": {"unit": "short"}}
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 38,
+  "tags": ["saree-billing", "business"],
+  "time": {"from": "now-24h", "to": "now"},
+  "title": "Saree Billing — Business Dashboard",
+  "uid": "saree-business",
+  "version": 1
+}

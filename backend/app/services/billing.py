@@ -1,0 +1,390 @@
+import re
+from dataclasses import dataclass
+from decimal import Decimal, ROUND_HALF_UP
+
+from sqlalchemy import func
+
+from app.extensions import db
+from app.metrics import (
+    BILLING_ERRORS_TOTAL,
+    BILLS_CREATED_TOTAL,
+    BILLS_VOIDED_TOTAL,
+    DISCOUNT_PAISE_TOTAL,
+    GST_PAISE_TOTAL,
+    REVENUE_PAISE_TOTAL,
+    STOCK_DEDUCTIONS_TOTAL,
+)
+from app.models import (
+    Category,
+    Customer,
+    ItemOption,
+    Material,
+    Sale,
+    SaleItem,
+    ShopSettings,
+    bill_no_seq,
+)
+from app.models.base import utcnow
+from app.services.errors import ConflictError, NotFoundError, ValidationError
+from app.services.inventory import deduct_for_sale, reverse_sale_stock
+
+PHONE_RE = re.compile(r"^\d{10}$")
+
+
+def round_paise(value: Decimal) -> int:
+    """Round a Decimal paise value half-up to an integer."""
+    return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+@dataclass(frozen=True)
+class ComputedLine:
+    rate_paise: int
+    estimated_paise: int
+    amount_paise: int
+
+
+@dataclass(frozen=True)
+class ComputedBillTotals:
+    subtotal_paise: int
+    discount_paise: int
+    taxable_paise: int
+    gst_paise: int
+    total_paise: int
+
+
+def compute_line_amounts(
+    category_kind: str,
+    quantity: Decimal,
+    unit: str,
+    default_price_paise: int,
+    default_rate_per_metre_paise: int,
+    rate_paise: int | None = None,
+    amount_paise: int | None = None,
+) -> ComputedLine:
+    """
+    Compute estimated and final selling amount in integer paise for a bill item.
+
+    Fabric (or metre/cm units) converts cm -> metres (dividing by 100) and multiplies
+    by the per-metre rate. Piece items multiply quantity by unit rate.
+    """
+    if quantity <= Decimal("0"):
+        raise ValidationError("Item quantity/length must be greater than zero.")
+    if unit not in ("piece", "metre", "cm"):
+        raise ValidationError("Unit must be 'piece', 'metre', or 'cm'.")
+
+    if category_kind == "fabric" or unit in ("metre", "cm"):
+        effective_rate = (
+            rate_paise if rate_paise is not None else default_rate_per_metre_paise
+        )
+        if effective_rate < 0:
+            raise ValidationError("Rate cannot be negative.")
+        if unit == "cm":
+            length_metres = quantity / Decimal("100")
+            estimated = round_paise(length_metres * Decimal(effective_rate))
+        else:
+            estimated = round_paise(quantity * Decimal(effective_rate))
+    else:
+        effective_rate = rate_paise if rate_paise is not None else default_price_paise
+        if effective_rate < 0:
+            raise ValidationError("Price cannot be negative.")
+        estimated = round_paise(quantity * Decimal(effective_rate))
+
+    final_amount = estimated if amount_paise is None else int(amount_paise)
+    if final_amount <= 0:
+        raise ValidationError("Item selling amount must be greater than zero.")
+
+    return ComputedLine(
+        rate_paise=int(effective_rate),
+        estimated_paise=estimated,
+        amount_paise=final_amount,
+    )
+
+
+def compute_bill_totals(
+    subtotal_paise: int,
+    discount_type: str,
+    discount_value: Decimal,
+    gst_enabled: bool,
+    gst_rate_bps: int,
+    gst_inclusive: bool,
+) -> ComputedBillTotals:
+    """Compute discount, taxable base, configurable GST, and final total in integer paise."""
+    if subtotal_paise <= 0:
+        raise ValidationError("Bill subtotal must be greater than zero.")
+
+    if discount_type == "none":
+        discount_paise = 0
+    elif discount_type == "flat":
+        if discount_value < Decimal("0"):
+            raise ValidationError("Discount cannot be negative.")
+        # discount_value is entered in rupees (supports decimals up to paise)
+        discount_paise = round_paise(discount_value * Decimal("100"))
+    elif discount_type == "percent":
+        if discount_value < Decimal("0") or discount_value > Decimal("100"):
+            raise ValidationError("Percentage discount must be between 0 and 100.")
+        discount_paise = round_paise(
+            Decimal(subtotal_paise) * discount_value / Decimal("100")
+        )
+    else:
+        raise ValidationError("Discount type must be 'none', 'flat', or 'percent'.")
+
+    if discount_paise > subtotal_paise:
+        raise ValidationError("Discount cannot exceed the bill subtotal.")
+
+    net_after_discount = subtotal_paise - discount_paise
+
+    if not gst_enabled or gst_rate_bps <= 0:
+        return ComputedBillTotals(
+            subtotal_paise=subtotal_paise,
+            discount_paise=discount_paise,
+            taxable_paise=net_after_discount,
+            gst_paise=0,
+            total_paise=net_after_discount,
+        )
+
+    if gst_rate_bps > 10000:
+        raise ValidationError("GST rate cannot exceed 100%.")
+
+    if gst_inclusive:
+        total_paise = net_after_discount
+        taxable_paise = round_paise(
+            Decimal(total_paise) * Decimal("10000") / Decimal(10000 + gst_rate_bps)
+        )
+        gst_paise = total_paise - taxable_paise
+    else:
+        taxable_paise = net_after_discount
+        gst_paise = round_paise(
+            Decimal(taxable_paise) * Decimal(gst_rate_bps) / Decimal("10000")
+        )
+        total_paise = taxable_paise + gst_paise
+
+    return ComputedBillTotals(
+        subtotal_paise=subtotal_paise,
+        discount_paise=discount_paise,
+        taxable_paise=taxable_paise,
+        gst_paise=gst_paise,
+        total_paise=total_paise,
+    )
+
+
+def _next_bill_no() -> str:
+    """Generate the next sequential bill number (SB-000001)."""
+    dialect = db.session.bind.dialect.name if db.session.bind else "sqlite"
+    if dialect == "postgresql":
+        seq_val = db.session.execute(bill_no_seq)
+    else:
+        max_id = db.session.scalar(db.select(func.coalesce(func.max(Sale.id), 0)))
+        seq_val = int(max_id) + 1
+    return f"SB-{int(seq_val):06d}"
+
+
+def _resolve_customer(
+    customer_name: str | None, customer_phone: str | None
+) -> tuple[Customer | None, str, str | None]:
+    """Validate optional 10-digit phone and lookup/create customer record."""
+    clean_name = (customer_name or "").strip()
+    clean_phone = (customer_phone or "").strip() or None
+
+    if clean_phone is not None:
+        if not PHONE_RE.match(clean_phone):
+            raise ValidationError("Phone number must be exactly 10 digits.")
+        customer = db.session.scalar(
+            db.select(Customer).where(Customer.phone == clean_phone)
+        )
+        if customer is None:
+            customer = Customer(name=clean_name or "Customer", phone=clean_phone)
+            db.session.add(customer)
+            db.session.flush()
+        elif clean_name and customer.name != clean_name:
+            customer.name = clean_name
+        return customer, customer.name, customer.phone
+
+    return None, (clean_name or "Walk-in"), None
+
+
+def create_sale(payload: dict, user_id: int) -> tuple[Sale, list[dict], bool]:
+    """
+    Create a bill, snapshot line items, and deduct stock in one atomic transaction.
+
+    Returns (sale, warnings, deduplicated).
+    """
+    idem_key = (payload.get("idempotency_key") or "").strip() or None
+    if idem_key:
+        existing = db.session.scalar(
+            db.select(Sale).where(Sale.idempotency_key == idem_key)
+        )
+        if existing is not None:
+            return existing, [], True
+
+    items_in = payload.get("items") or []
+    if not items_in:
+        raise ValidationError("At least one item is required to generate a bill.")
+
+    settings = db.session.get(ShopSettings, 1)
+    if settings is None:
+        settings = ShopSettings(id=1)
+        db.session.add(settings)
+        db.session.flush()
+
+    customer, cust_name_snap, cust_phone_snap = _resolve_customer(
+        payload.get("customer_name"), payload.get("customer_phone")
+    )
+
+    sale_items: list[SaleItem] = []
+    deduction_requests: list[tuple[Category, Material, Decimal, str]] = []
+    subtotal_paise = 0
+
+    for item in items_in:
+        category = db.session.get(Category, item["category_id"])
+        material = db.session.get(Material, item["material_id"])
+        if not category or not material or material.category_id != category.id:
+            raise NotFoundError("Selected category or material was not found.")
+
+        option_ids = item.get("option_ids") or []
+        option_names = ""
+        if option_ids:
+            opts = db.session.scalars(
+                db.select(ItemOption)
+                .where(ItemOption.id.in_(option_ids), ItemOption.category_id == category.id)
+                .order_by(ItemOption.name)
+            ).all()
+            if len(opts) != len(set(option_ids)):
+                raise ValidationError("One or more selected options are invalid for this category.")
+            option_names = ", ".join(o.name for o in opts)
+        elif item.get("option_names"):
+            option_names = str(item["option_names"]).strip()
+
+        qty = Decimal(str(item.get("quantity", "1")))
+        unit = item.get("unit") or category.default_unit
+        computed = compute_line_amounts(
+            category_kind=category.kind,
+            quantity=qty,
+            unit=unit,
+            default_price_paise=material.default_price_paise,
+            default_rate_per_metre_paise=material.default_rate_per_metre_paise,
+            rate_paise=item.get("rate_paise"),
+            amount_paise=item.get("amount_paise"),
+        )
+
+        deduct_flag = item.get("deduct_stock")
+        if deduct_flag is None:
+            deduct_flag = bool(material.track_stock)
+        else:
+            deduct_flag = bool(deduct_flag)
+
+        subtotal_paise += computed.amount_paise
+        sale_items.append(
+            SaleItem(
+                category_id=category.id,
+                material_id=material.id,
+                category_name=category.name,
+                material_name=material.name,
+                option_names=option_names,
+                quantity=qty,
+                unit=unit,
+                rate_paise=computed.rate_paise,
+                estimated_paise=computed.estimated_paise,
+                amount_paise=computed.amount_paise,
+                deduct_stock=deduct_flag,
+            )
+        )
+        if deduct_flag:
+            deduction_requests.append((category, material, qty, unit))
+
+    discount_type = payload.get("discount_type") or "none"
+    discount_value = Decimal(str(payload.get("discount_value", "0")))
+    gst_enabled = (
+        bool(payload["gst_enabled"])
+        if payload.get("gst_enabled") is not None
+        else bool(settings.gst_enabled)
+    )
+    gst_rate_bps = (
+        int(payload["gst_rate_bps"])
+        if payload.get("gst_rate_bps") is not None
+        else int(settings.default_gst_rate_bps)
+    )
+    gst_inclusive = (
+        bool(payload["gst_inclusive"])
+        if payload.get("gst_inclusive") is not None
+        else bool(settings.gst_inclusive)
+    )
+
+    totals = compute_bill_totals(
+        subtotal_paise=subtotal_paise,
+        discount_type=discount_type,
+        discount_value=discount_value,
+        gst_enabled=gst_enabled,
+        gst_rate_bps=gst_rate_bps,
+        gst_inclusive=gst_inclusive,
+    )
+
+    sale = Sale(
+        bill_no=_next_bill_no(),
+        idempotency_key=idem_key,
+        customer_id=customer.id if customer else None,
+        customer_name_snapshot=cust_name_snap,
+        customer_phone_snapshot=cust_phone_snap,
+        subtotal_paise=totals.subtotal_paise,
+        discount_type=discount_type,
+        discount_value=discount_value,
+        discount_paise=totals.discount_paise,
+        taxable_paise=totals.taxable_paise,
+        gst_enabled=gst_enabled,
+        gst_rate_bps=gst_rate_bps if gst_enabled else 0,
+        gst_inclusive=gst_inclusive,
+        gst_paise=totals.gst_paise,
+        total_paise=totals.total_paise,
+        status="saved",
+        created_by=user_id,
+        items=sale_items,
+    )
+    db.session.add(sale)
+    db.session.flush()
+
+    try:
+        warnings = deduct_for_sale(sale, deduction_requests, settings, user_id)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        BILLING_ERRORS_TOTAL.inc()
+        raise
+
+    BILLS_CREATED_TOTAL.inc()
+    REVENUE_PAISE_TOTAL.inc(totals.total_paise)
+    if totals.discount_paise > 0:
+        DISCOUNT_PAISE_TOTAL.inc(totals.discount_paise)
+    if totals.gst_paise > 0:
+        GST_PAISE_TOTAL.inc(totals.gst_paise)
+    for _cat, mat, _qty, _unit in deduction_requests:
+        STOCK_DEDUCTIONS_TOTAL.labels(material=mat.name).inc()
+
+    return sale, warnings, False
+
+
+def void_sale(sale_id: int, reason: str, user_id: int) -> Sale:
+    """Void a saved bill and atomically reverse all associated stock deductions."""
+    clean_reason = reason.strip()
+    if not clean_reason:
+        raise ValidationError("A reason is required to void a bill.")
+
+    sale = db.session.get(Sale, sale_id)
+    if sale is None:
+        raise NotFoundError("Bill not found.")
+    if sale.status == "void":
+        raise ConflictError("This bill has already been voided.")
+
+    sale.status = "void"
+    sale.void_reason = clean_reason
+    sale.voided_at = utcnow()
+    sale.voided_by = user_id
+
+    try:
+        reverse_sale_stock(sale, user_id)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        BILLING_ERRORS_TOTAL.inc()
+        raise
+
+    BILLS_VOIDED_TOTAL.inc()
+    return sale

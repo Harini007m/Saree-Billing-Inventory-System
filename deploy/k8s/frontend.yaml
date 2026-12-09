@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: saree-billing-web
+  namespace: saree-billing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: saree-billing-web
+  template:
+    metadata:
+      labels:
+        app: saree-billing-web
+    spec:
+      containers:
+        - name: web
+          image: saree-billing-web:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 192Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: saree-billing
+spec:
+  type: NodePort
+  selector:
+    app: saree-billing-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      nodePort: 30090

@@ -1,0 +1,79 @@
+groups:
+  - name: saree_billing_api
+    rules:
+
+      # API pod not running for 5+ minutes
+      - alert: SareeApiBillingDown
+        expr: |
+          absent(up{job="saree-billing-api"} == 1)
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Saree Billing API is down"
+          description: "No healthy saree-billing-api pods have been seen for 5 minutes."
+
+      # 5xx error rate > 2% over 5-minute window
+      - alert: SareeApiHighErrorRate
+        expr: |
+          (
+            rate(http_requests_total{job="saree-billing-api", status=~"5.."}[5m])
+            /
+            rate(http_requests_total{job="saree-billing-api"}[5m])
+          ) > 0.02
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Saree Billing API high 5xx error rate"
+          description: "5xx error rate is {{ printf \"%.1f\" $value | humanizePercentage }} over last 5 minutes."
+
+      # p95 request latency > 2 seconds
+      - alert: SareeApiHighLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            rate(http_request_duration_seconds_bucket{job="saree-billing-api"}[5m])
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Saree Billing API high latency"
+          description: "p95 latency is {{ $value | humanizeDuration }} (threshold: 2s)."
+
+      # Billing errors spiking
+      - alert: SareeApiBillingErrors
+        expr: |
+          rate(billing_errors_total{job="saree-billing-api"}[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Billing errors detected in Saree API"
+          description: "Billing error rate is {{ $value | humanize }}/s."
+
+  - name: saree_billing_infrastructure
+    rules:
+
+      # Nightly pg_dump CronJob has failed
+      - alert: SareeBackupJobFailed
+        expr: |
+          kube_job_status_failed{namespace="saree-billing", job_name=~"postgres-backup-.*"} > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Postgres backup CronJob failed"
+          description: "The nightly pg_dump job in saree-billing namespace has failed."
+
+      # Postgres pod is not ready
+      - alert: SareePostgresDown
+        expr: |
+          absent(kube_pod_status_ready{namespace="saree-billing", pod=~"postgres-.*", condition="true"} == 1)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Postgres pod is not ready"
+          description: "No ready Postgres pod found in saree-billing namespace for 2 minutes."

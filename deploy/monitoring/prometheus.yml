@@ -1,0 +1,54 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: minikube
+    app: saree-billing
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers: []  # No external alertmanager for local dev
+
+scrape_configs:
+  # Scrape the saree-billing API pods via Kubernetes SD
+  - job_name: saree-billing-api
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [saree-billing]
+    relabel_configs:
+      # Only scrape pods annotated with prometheus.io/scrape: "true"
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        action: keep
+        regex: "true"
+      # Use annotated path, default /metrics
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+        action: replace
+        target_label: __metrics_path__
+        regex: (.+)
+      # Use annotated port
+      - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        action: replace
+        target_label: __address__
+        regex: (.+);(\d+)
+        replacement: $1:$2
+      # Carry useful labels
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        target_label: app
+
+  # Scrape Prometheus itself
+  - job_name: prometheus
+    static_configs:
+      - targets: [localhost:9090]
+
+  # Scrape Grafana health
+  - job_name: grafana
+    static_configs:
+      - targets: [grafana:3000]
+    metrics_path: /metrics
