@@ -28,7 +28,7 @@ class ShopSettings(db.Model):
     __tablename__ = "shop_settings"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
-    shop_name: Mapped[str] = mapped_column(String(160), nullable=False, default="Sri Lakshmi Saree House")
+    shop_name: Mapped[str] = mapped_column(String(160), nullable=False, default="VEERAS Sarees")
     address: Mapped[str] = mapped_column(Text, nullable=False, default="")
     phone: Mapped[str] = mapped_column(String(20), nullable=False, default="")
     gstin: Mapped[str] = mapped_column(String(32), nullable=False, default="")
@@ -40,7 +40,7 @@ class ShopSettings(db.Model):
         Numeric(10, 2), nullable=False, default=5.00
     )
     invoice_footer: Mapped[str] = mapped_column(
-        String(255), nullable=False, default="Thank you for shopping with us!"
+        String(255), nullable=False, default="Thank you for shopping with VEERAS Sarees!"
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow

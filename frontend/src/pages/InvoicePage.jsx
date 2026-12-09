@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Ban, PlusCircle, Printer } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Ban, PlusCircle, Printer } from "lucide-react";
+import { SHOP } from "../config/shop";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { formatINR, formatISTDateTime } from "../utils/money";
@@ -51,12 +52,21 @@ export default function InvoicePage() {
 
   const sale = data.sale;
   const shop = data.shop;
+  const shopName = shop?.shop_name || SHOP.name;
+  const monogram = shopName.trim().charAt(0).toUpperCase() || SHOP.monogram;
 
   return (
     <div className="space-y-4">
       {/* Action Bar (hidden when printing) */}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/bills"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#D8CEC4] bg-white px-3.5 py-2.5 text-sm font-medium min-h-[44px] hover:bg-cream"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Bills
+          </Link>
           <div className="inline-flex rounded-xl border border-[#D8CEC4] bg-white overflow-hidden">
             <button
               type="button"
@@ -133,8 +143,16 @@ export default function InvoicePage() {
         )}
 
         <div className="text-center border-b border-[#E8DFD5] pb-4 mb-4">
-          <h1 className={`font-bold text-primary ${printMode === "thermal" ? "text-base" : "text-2xl"}`}>
-            {shop?.shop_name || "Saree Shop"}
+          <div
+            className={`mx-auto mb-2 flex items-center justify-center rounded-full bg-primary font-display font-bold text-white ring-2 ring-accent/40 ${
+              printMode === "thermal" ? "h-8 w-8 text-sm" : "h-11 w-11 text-xl"
+            }`}
+            aria-hidden="true"
+          >
+            {monogram}
+          </div>
+          <h1 className={`font-display font-bold text-primary ${printMode === "thermal" ? "text-base" : "text-2xl"}`}>
+            {shopName}
           </h1>
           {shop?.address && <p className="text-ink/75 mt-0.5">{shop.address}</p>}
           <p className="text-ink/75">
@@ -223,7 +241,7 @@ export default function InvoicePage() {
         </div>
 
         <p className="text-center text-ink/65 text-xs mt-6 pt-3 border-t border-dashed border-[#D8CEC4]">
-          {shop?.invoice_footer || "Thank you for shopping with us!"}
+          {shop?.invoice_footer || `Thank you for shopping with ${SHOP.name}!`}
         </p>
       </div>
 

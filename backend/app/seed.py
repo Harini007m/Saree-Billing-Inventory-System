@@ -49,16 +49,16 @@ def seed_database() -> None:
         db.session.add(
             ShopSettings(
                 id=1,
-                shop_name="Sri Lakshmi Saree House",
-                address="12 Big Bazaar Street, Kanchipuram",
-                phone="9876543210",
+                shop_name="VEERAS Sarees",
+                address="Nehru Street, Alangombu, Sirumugai, Tamil Nadu 641302",
+                phone="",
                 gstin="",
                 gst_enabled=True,
                 default_gst_rate_bps=500,
                 gst_inclusive=False,
                 allow_negative_stock=False,
                 default_low_stock_threshold=Decimal("5.00"),
-                invoice_footer="Thank you for your patronage!",
+                invoice_footer="Thank you for shopping with VEERAS Sarees!",
             )
         )
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Plus, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, Boxes, Plus, SlidersHorizontal } from "lucide-react";
+import PageHeader from "../components/PageHeader";
 import { apiFetch } from "../api/client";
 import { formatISTDateTime } from "../utils/money";
 
@@ -61,21 +62,39 @@ export default function StockPage() {
 
   const rows = invData?.inventory || [];
   const movements = movData?.movements || [];
+  const lowStockCount = rows.filter((row) => row.is_low_stock).length;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold text-primary">Stock (Approximate)</h1>
-          <p className="text-sm text-ink/65">
-            Category and material counts are approximate; adjust anytime after a shelf check.
-          </p>
+      <PageHeader
+        title="Stock (Approximate)"
+        subtitle="Counts are approximate. Adjust them anytime after a shelf check."
+      >
+        <div className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm">
+          <Boxes className="h-4 w-4 text-primary" />
+          <span className="text-ink/60">Tracked</span>
+          <strong className="tabular-nums">{rows.length}</strong>
         </div>
-      </div>
+        <div
+          className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${
+            lowStockCount > 0
+              ? "border-amber-200 bg-amber-50 text-amber-800"
+              : "border-emerald-200 bg-emerald-50 text-success"
+          }`}
+        >
+          <AlertTriangle className="h-4 w-4" />
+          <span>{lowStockCount > 0 ? "Low stock" : "Stock healthy"}</span>
+          {lowStockCount > 0 && <strong className="tabular-nums">{lowStockCount}</strong>}
+        </div>
+      </PageHeader>
 
       <div className="bg-white rounded-2xl border border-[#E8DFD5] overflow-hidden">
         {isLoading ? (
           <div className="p-8 text-center text-ink/60">Loading inventory...</div>
+        ) : rows.length === 0 ? (
+          <div className="p-10 text-center text-sm text-ink/60">
+            No tracked stock items yet. Add materials in Settings to start tracking.
+          </div>
         ) : (
           <div className="divide-y divide-[#EFE7DF]">
             {rows.map((r) => (
@@ -103,7 +122,7 @@ export default function StockPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                   <div
                     className={`text-xl font-bold tabular-nums ${
                       r.quantity <= 0
@@ -118,7 +137,7 @@ export default function StockPage() {
                   <button
                     type="button"
                     onClick={() => openModal(r, "add")}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-primary text-white text-sm font-semibold min-h-[44px]"
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-primary text-white text-sm font-semibold min-h-[44px] hover:bg-primary-dark"
                   >
                     <Plus className="w-4 h-4" />
                     Add stock
@@ -126,7 +145,7 @@ export default function StockPage() {
                   <button
                     type="button"
                     onClick={() => openModal(r, "correct")}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[#D8CEC4] text-sm font-medium min-h-[44px]"
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[#D8CEC4] text-sm font-medium min-h-[44px] hover:bg-cream"
                   >
                     <SlidersHorizontal className="w-4 h-4" />
                     Correct

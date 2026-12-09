@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
+import PageHeader from "../components/PageHeader";
 import { apiFetch } from "../api/client";
 import { paiseToInput, rupeesToPaise } from "../utils/money";
 
@@ -176,7 +177,10 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-primary">Settings</h1>
+      <PageHeader
+        title="Settings"
+        subtitle="Manage the catalog, shop details, GST and staff accounts."
+      />
 
       <div className="flex flex-wrap gap-2">
         {[
@@ -194,8 +198,10 @@ export default function SettingsPage() {
               setStatusMsg("");
               setErrorMsg("");
             }}
-            className={`px-4 py-2.5 rounded-xl font-semibold text-sm min-h-[44px] ${
-              tab === t.key ? "bg-primary text-white" : "bg-white border border-[#D8CEC4]"
+            className={`px-4 py-2.5 rounded-xl font-semibold text-sm min-h-[44px] transition-colors ${
+              tab === t.key
+                ? "bg-primary text-white"
+                : "bg-white border border-[#D8CEC4] hover:border-primary/40"
             }`}
           >
             {t.label}
@@ -380,6 +386,12 @@ export default function SettingsPage() {
           onSubmit={handleSaveShop}
           className="bg-white rounded-2xl border border-[#E8DFD5] p-5 space-y-4 max-w-2xl"
         >
+          <div>
+            <h2 className="font-display text-lg font-semibold text-primary">Shop & GST</h2>
+            <p className="text-xs text-ink/55">
+              These details appear on every printed bill and invoice.
+            </p>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold mb-1">Shop Name</label>

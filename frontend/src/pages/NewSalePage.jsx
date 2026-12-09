@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Pencil, Plus, Trash2, AlertTriangle } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, AlertTriangle, UserRound } from "lucide-react";
+import PageHeader from "../components/PageHeader";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { getLabels } from "../i18n/translations";
@@ -416,9 +417,11 @@ export default function NewSalePage() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-primary">{t.newSale}</h1>
+    <div className="space-y-5">
+      <PageHeader
+        title={t.newSale}
+        subtitle="Choose the material, confirm the amount, and generate the bill."
+      >
         {items.length > 0 && (
           <button
             type="button"
@@ -431,18 +434,29 @@ export default function NewSalePage() {
               setIdempotencyKey(newIdempotencyKey());
               localStorage.removeItem(DRAFT_STORAGE_KEY);
             }}
-            className="text-sm text-danger hover:underline font-medium"
+            className="rounded-xl border border-[#D8CEC4] px-4 py-2.5 min-h-[44px] text-sm font-semibold text-danger hover:bg-red-50"
           >
             Clear draft
           </button>
         )}
-      </div>
+      </PageHeader>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Customer + Item Form */}
         <div className="lg:col-span-7 space-y-5">
           {/* Customer Card */}
           <section className="bg-white rounded-2xl border border-[#E8DFD5] p-4 md:p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cream text-primary">
+                <UserRound className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="text-sm font-semibold">Customer (optional)</h2>
+                <p className="text-xs text-ink/50">
+                  Add a phone number to find repeat customers automatically.
+                </p>
+              </div>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="cust-phone" className="block text-xs font-semibold text-ink/70 mb-1">

@@ -1,10 +1,37 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  BadgePercent,
+  Boxes,
+  Calculator,
+  IndianRupee,
+  Landmark,
+  ReceiptText,
+} from "lucide-react";
+import PageHeader from "../components/PageHeader";
 import { apiFetch } from "../api/client";
 import { formatINR } from "../utils/money";
 
 function todayIST() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+}
+
+function StatCard({ label, value, hint, icon: Icon, accent = "text-ink" }) {
+  return (
+    <div className="rounded-2xl border border-line bg-white p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="text-xs font-semibold text-ink/55">{label}</div>
+        {Icon && (
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cream text-primary">
+            <Icon className="h-4 w-4" />
+          </span>
+        )}
+      </div>
+      <div className={`mt-2 text-2xl font-extrabold tabular-nums ${accent}`}>{value}</div>
+      {hint && <div className="mt-1 text-xs text-ink/50">{hint}</div>}
+    </div>
+  );
 }
 
 export default function ReportsPage() {
@@ -34,45 +61,45 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-primary">Reports</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-[#D8CEC4] bg-white overflow-hidden">
-            {[
-              { key: "daily", label: "Daily" },
-              { key: "monthly", label: "Monthly" },
-              { key: "inventory", label: "Inventory & Low Stock" },
-            ].map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTab(t.key)}
-                className={`px-4 py-2 text-sm font-semibold min-h-[44px] ${
-                  tab === t.key ? "bg-primary text-white" : "text-ink"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-          {tab === "daily" && (
-            <input
-              type="date"
-              value={dateStr}
-              onChange={(e) => setDateStr(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-[#D8CEC4] bg-white min-h-[44px]"
-            />
-          )}
-          {tab === "monthly" && (
-            <input
-              type="month"
-              value={monthStr}
-              onChange={(e) => setMonthStr(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-[#D8CEC4] bg-white min-h-[44px]"
-            />
-          )}
+      <PageHeader
+        title="Reports"
+        subtitle="See how the shop is doing — daily, monthly and low stock."
+      >
+        <div className="inline-flex overflow-hidden rounded-xl border border-[#D8CEC4] bg-white">
+          {[
+            { key: "daily", label: "Daily" },
+            { key: "monthly", label: "Monthly" },
+            { key: "inventory", label: "Inventory & Low Stock" },
+          ].map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`px-4 py-2 text-sm font-semibold min-h-[44px] ${
+                tab === t.key ? "bg-primary text-white" : "text-ink hover:bg-cream"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
-      </div>
+        {tab === "daily" && (
+          <input
+            type="date"
+            value={dateStr}
+            onChange={(e) => setDateStr(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-[#D8CEC4] bg-white min-h-[44px] focus:border-primary focus:outline-none"
+          />
+        )}
+        {tab === "monthly" && (
+          <input
+            type="month"
+            value={monthStr}
+            onChange={(e) => setMonthStr(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-[#D8CEC4] bg-white min-h-[44px] focus:border-primary focus:outline-none"
+          />
+        )}
+      </PageHeader>
 
       {tab === "inventory" ? (
         invLoading ? (
@@ -80,22 +107,23 @@ export default function ReportsPage() {
         ) : (
           <div className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-white p-5 rounded-2xl border border-[#E8DFD5]">
-                <div className="text-xs font-semibold text-ink/60">Tracked Categories/Materials</div>
-                <div className="text-3xl font-bold tabular-nums mt-1">{invReport.total_items}</div>
-              </div>
-              <div className="bg-white p-5 rounded-2xl border border-[#E8DFD5]">
-                <div className="text-xs font-semibold text-ink/60">Low-Stock Items</div>
-                <div className="text-3xl font-bold text-amber-700 tabular-nums mt-1">
-                  {invReport.low_stock_count}
-                </div>
-              </div>
-              <div className="bg-white p-5 rounded-2xl border border-[#E8DFD5]">
-                <div className="text-xs font-semibold text-ink/60">Out-of-Stock Items</div>
-                <div className="text-3xl font-bold text-danger tabular-nums mt-1">
-                  {invReport.out_of_stock_count}
-                </div>
-              </div>
+              <StatCard
+                label="Tracked Categories / Materials"
+                value={invReport.total_items}
+                icon={Boxes}
+              />
+              <StatCard
+                label="Low-Stock Items"
+                value={invReport.low_stock_count}
+                icon={AlertTriangle}
+                accent="text-amber-700"
+              />
+              <StatCard
+                label="Out-of-Stock Items"
+                value={invReport.out_of_stock_count}
+                icon={AlertTriangle}
+                accent="text-danger"
+              />
             </div>
 
             <div className="bg-white p-5 rounded-2xl border border-[#E8DFD5] space-y-3">
@@ -128,40 +156,35 @@ export default function ReportsPage() {
         <div className="space-y-5">
           {/* KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <div className="bg-white p-4 rounded-2xl border border-[#E8DFD5]">
-              <div className="text-xs font-semibold text-ink/60">Total Revenue</div>
-              <div className="text-2xl font-extrabold text-primary tabular-nums mt-1">
-                {formatINR(salesReport.total_revenue_paise)}
-              </div>
-            </div>
-            <div className="bg-white p-4 rounded-2xl border border-[#E8DFD5]">
-              <div className="text-xs font-semibold text-ink/60">Number of Bills</div>
-              <div className="text-2xl font-bold tabular-nums mt-1">{salesReport.bill_count}</div>
-            </div>
-            <div className="bg-white p-4 rounded-2xl border border-[#E8DFD5]">
-              <div className="text-xs font-semibold text-ink/60">Average Bill</div>
-              <div className="text-2xl font-bold tabular-nums mt-1">
-                {formatINR(salesReport.average_bill_paise)}
-              </div>
-            </div>
-            <div className="bg-white p-4 rounded-2xl border border-[#E8DFD5]">
-              <div className="text-xs font-semibold text-ink/60">Discounts Given</div>
-              <div className="text-2xl font-bold text-success tabular-nums mt-1">
-                {formatINR(salesReport.discount_summary.total_discount_paise)}
-              </div>
-              <div className="text-xs text-ink/55">
-                on {salesReport.discount_summary.discounted_bill_count} bill(s)
-              </div>
-            </div>
-            <div className="bg-white p-4 rounded-2xl border border-[#E8DFD5]">
-              <div className="text-xs font-semibold text-ink/60">GST Collected</div>
-              <div className="text-2xl font-bold tabular-nums mt-1">
-                {formatINR(salesReport.gst_summary.total_gst_paise)}
-              </div>
-              <div className="text-xs text-ink/55">
-                Taxable: {formatINR(salesReport.gst_summary.taxable_paise)}
-              </div>
-            </div>
+            <StatCard
+              label="Total Revenue"
+              value={formatINR(salesReport.total_revenue_paise)}
+              icon={IndianRupee}
+              accent="text-primary"
+            />
+            <StatCard
+              label="Number of Bills"
+              value={salesReport.bill_count}
+              icon={ReceiptText}
+            />
+            <StatCard
+              label="Average Bill"
+              value={formatINR(salesReport.average_bill_paise)}
+              icon={Calculator}
+            />
+            <StatCard
+              label="Discounts Given"
+              value={formatINR(salesReport.discount_summary.total_discount_paise)}
+              hint={`on ${salesReport.discount_summary.discounted_bill_count} bill(s)`}
+              icon={BadgePercent}
+              accent="text-success"
+            />
+            <StatCard
+              label="GST Collected"
+              value={formatINR(salesReport.gst_summary.total_gst_paise)}
+              hint={`Taxable: ${formatINR(salesReport.gst_summary.taxable_paise)}`}
+              icon={Landmark}
+            />
           </div>
 
           {/* Category Breakdown Bars */}

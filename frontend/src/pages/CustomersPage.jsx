@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Search, User } from "lucide-react";
+import { Search, User, UsersRound } from "lucide-react";
+import PageHeader from "../components/PageHeader";
 import { apiFetch } from "../api/client";
 import { formatINR, formatISTDateTime } from "../utils/money";
 
@@ -23,8 +24,11 @@ export default function CustomersPage() {
   const customers = listData?.customers || [];
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-primary">Customers</h1>
+    <div className="space-y-5">
+      <PageHeader
+        title="Customers"
+        subtitle="Find a customer and see their full purchase history."
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E8DFD5] p-4 space-y-3">
@@ -35,14 +39,28 @@ export default function CustomersPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search by name or 10-digit phone..."
-              className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-[#D8CEC4] min-h-[44px]"
+              className="w-full pl-10 pr-3 py-2.5 rounded-xl border border-[#D8CEC4] min-h-[44px] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
+
+          {!isLoading && customers.length > 0 && (
+            <div className="px-1 text-xs font-medium text-ink/50">
+              {customers.length} customer{customers.length === 1 ? "" : "s"}
+            </div>
+          )}
 
           {isLoading ? (
             <div className="py-6 text-center text-sm text-ink/60">Loading customers...</div>
           ) : customers.length === 0 ? (
-            <div className="py-6 text-center text-sm text-ink/60">No customers found.</div>
+            <div className="flex flex-col items-center gap-2 py-8 text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cream text-primary">
+                <UsersRound className="h-5 w-5" />
+              </div>
+              <div className="text-sm font-semibold text-ink">No customers found.</div>
+              <p className="max-w-[16rem] text-xs text-ink/55">
+                Customers are saved automatically when you add a 10-digit phone number to a bill.
+              </p>
+            </div>
           ) : (
             <ul className="divide-y divide-[#EFE7DF] max-h-[500px] overflow-y-auto">
               {customers.map((c) => (
@@ -74,8 +92,16 @@ export default function CustomersPage() {
 
         <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E8DFD5] p-5">
           {!selectedId ? (
-            <div className="py-12 text-center text-ink/55">
-              Select a customer to view their purchase history.
+            <div className="flex flex-col items-center gap-3 py-14 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-cream text-primary">
+                <User className="h-7 w-7" />
+              </div>
+              <div>
+                <div className="font-semibold text-ink">Select a customer</div>
+                <p className="mt-1 text-sm text-ink/55">
+                  Choose a name on the left to see every bill they have shopped with.
+                </p>
+              </div>
             </div>
           ) : detailLoading ? (
             <div className="py-12 text-center text-ink/55">Loading history...</div>

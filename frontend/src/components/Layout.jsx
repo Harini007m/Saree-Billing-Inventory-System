@@ -9,6 +9,8 @@ import {
   Settings,
   Users,
 } from "lucide-react";
+import BrandMark from "./BrandMark";
+import { SHOP, BRAND } from "../config/shop";
 import { useAuth } from "../context/AuthContext";
 import { getLabels } from "../i18n/translations";
 
@@ -28,17 +30,25 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-bg text-ink">
-      {/* Desktop / Tablet Left Rail */}
-      <aside className="no-print hidden md:flex md:w-20 lg:w-60 flex-col bg-white border-r border-[#E8DFD5] shrink-0">
-        <div className="p-4 border-b border-[#E8DFD5] flex items-center justify-between">
-          <div className="hidden lg:block">
-            <div className="text-lg font-bold text-primary leading-tight">Saree Billing</div>
-            <div className="text-xs text-ink/60">{user?.name} ({user?.role})</div>
+      {/* Desktop / tablet left rail */}
+      <aside className="no-print hidden md:flex md:w-[76px] lg:w-64 xl:w-72 flex-col bg-white border-r border-[#E8DFD5] shrink-0">
+        <div className="h-1 bg-gradient-to-r from-primary via-accent to-primary" />
+        <div className="flex items-center gap-3 px-3 lg:px-4 py-4 border-b border-[#E8DFD5]">
+          <BrandMark size="md" />
+          <div className="hidden lg:block min-w-0">
+            <div className="font-display text-xl font-semibold leading-tight text-primary truncate">
+              {SHOP.name}
+            </div>
+            <div className="text-[11px] uppercase tracking-[0.14em] text-ink/50">
+              {BRAND.tagline}
+            </div>
           </div>
-          <div className="lg:hidden font-bold text-primary text-center w-full">SB</div>
         </div>
 
-        <nav className="flex-1 p-2 space-y-1">
+        <nav className="flex-1 p-2 lg:p-3 space-y-1" aria-label="Main navigation">
+          <div className="hidden lg:block px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/40">
+            Workspace
+          </div>
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -46,26 +56,40 @@ export default function Layout() {
                 key={item.to}
                 to={item.to}
                 end={item.to === "/"}
+                title={item.label}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3 py-3 rounded-xl min-h-[48px] font-medium transition-colors ${
+                  `group flex items-center gap-3 rounded-xl px-3 py-3 min-h-[48px] font-medium transition-colors ${
                     isActive
-                      ? "bg-primary text-white"
-                      : "text-ink/80 hover:bg-[#F3ECE4]"
+                      ? "bg-primary text-white shadow-sm"
+                      : "text-ink/75 hover:bg-[#F6F0E9] hover:text-primary"
                   }`
                 }
               >
                 <Icon className="w-5 h-5 shrink-0 mx-auto lg:mx-0" />
-                <span className="hidden lg:inline">{item.label}</span>
+                <span className="hidden lg:inline truncate">{item.label}</span>
               </NavLink>
             );
           })}
         </nav>
 
-        <div className="p-2 border-t border-[#E8DFD5] space-y-1">
+        <div className="p-2 lg:p-3 border-t border-[#E8DFD5] space-y-1">
+          <div className="hidden lg:flex items-center gap-2 px-3 py-2 mb-1 rounded-xl bg-[#FBF7F2]">
+            <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xs font-bold uppercase">
+              {(user?.name || "?").slice(0, 1)}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold truncate">{user?.name}</div>
+              <div className="text-[10px] uppercase tracking-wide text-ink/45">
+                {user?.role}
+              </div>
+            </div>
+          </div>
           <button
             type="button"
             onClick={toggleLang}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl min-h-[48px] text-sm font-medium text-ink/80 hover:bg-[#F3ECE4]"
+            aria-label={lang === "en" ? "Switch to Tamil" : "Switch to English"}
+            title={lang === "en" ? "Switch to Tamil" : "Switch to English"}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl min-h-[44px] text-sm font-medium text-ink/75 hover:bg-[#F6F0E9]"
           >
             <Languages className="w-5 h-5 shrink-0 mx-auto lg:mx-0" />
             <span className="hidden lg:inline">{lang === "en" ? "தமிழ்" : "English"}</span>
@@ -73,7 +97,9 @@ export default function Layout() {
           <button
             type="button"
             onClick={logout}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl min-h-[48px] text-sm font-medium text-danger hover:bg-red-50"
+            aria-label={t.logout}
+            title={t.logout}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl min-h-[44px] text-sm font-medium text-danger hover:bg-red-50"
           >
             <LogOut className="w-5 h-5 shrink-0 mx-auto lg:mx-0" />
             <span className="hidden lg:inline">{t.logout}</span>
@@ -81,24 +107,32 @@ export default function Layout() {
         </div>
       </aside>
 
-      {/* Mobile Top Header */}
-      <header className="no-print md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-[#E8DFD5]">
-        <div>
-          <span className="font-bold text-primary text-lg">Saree Billing</span>
-          <span className="ml-2 text-xs text-ink/60">({user?.role})</span>
+      {/* Mobile header */}
+      <header className="no-print md:hidden sticky top-0 z-30 flex items-center justify-between gap-3 px-4 py-3 bg-white/95 backdrop-blur border-b border-[#E8DFD5]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <BrandMark size="sm" />
+          <div className="min-w-0">
+            <div className="font-display font-semibold leading-tight text-primary truncate">
+              {SHOP.name}
+            </div>
+            <div className="text-[10px] uppercase tracking-[0.14em] text-ink/45">
+              {BRAND.tagline}
+            </div>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={toggleLang}
-            className="px-2.5 py-1.5 rounded-lg border border-[#E8DFD5] text-xs font-medium"
+            aria-label="Switch language"
+            className="px-2.5 py-1.5 rounded-lg border border-[#E8DFD5] text-xs font-semibold text-ink/70"
           >
             {lang === "en" ? "தமிழ்" : "EN"}
           </button>
           <button
             type="button"
             onClick={logout}
-            className="p-2 text-danger rounded-lg"
+            className="p-2 text-danger rounded-lg hover:bg-red-50"
             aria-label={t.logout}
           >
             <LogOut className="w-5 h-5" />
@@ -106,15 +140,15 @@ export default function Layout() {
         </div>
       </header>
 
-      {/* Main Content */}
+      {/* Main content */}
       <main className="flex-1 pb-24 md:pb-6 overflow-x-hidden">
-        <div className="max-w-7xl mx-auto p-4 md:p-6">
+        <div className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:p-8">
           <Outlet />
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="no-print md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-[#E8DFD5] flex justify-around z-30">
+      {/* Mobile bottom navigation */}
+      <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#E8DFD5] flex justify-around safe-bottom">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -123,13 +157,23 @@ export default function Layout() {
               to={item.to}
               end={item.to === "/"}
               className={({ isActive }) =>
-                `flex flex-col items-center justify-center py-2 px-1 min-h-[56px] text-[11px] font-medium flex-1 ${
-                  isActive ? "text-primary" : "text-ink/65"
+                `relative flex flex-col items-center justify-center py-2 px-1 min-h-[58px] text-[11px] font-medium flex-1 min-w-0 transition-colors ${
+                  isActive ? "text-primary" : "text-ink/55"
                 }`
               }
             >
-              <Icon className="w-5 h-5 mb-0.5" />
-              <span className="truncate max-w-[64px]">{item.label}</span>
+              {({ isActive }) => (
+                <>
+                  <span
+                    className={`flex items-center justify-center w-9 h-7 rounded-full mb-0.5 transition-colors ${
+                      isActive ? "bg-primary/10" : ""
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </span>
+                  <span className="truncate max-w-[68px]">{item.label}</span>
+                </>
+              )}
             </NavLink>
           );
         })}
