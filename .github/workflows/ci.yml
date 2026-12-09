@@ -1,5 +1,4 @@
-
-name: Flask CI and ECR Pipeline
+name: Saree Billing CI (Source Check)
 
 on:
   push:
@@ -11,52 +10,34 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
-  build-and-push:
+  backend-check:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout source code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-
-      - name: Install dependencies
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Lint and test backend
+        working-directory: backend
         run: |
-          pip install -r app/requirements.txt
+          ruff check app tests
+          pytest -v
 
-      - name: Run Python tests
-        run: |
-          pytest app/test_app.py -v
-
-      - name: Build Docker image
-        run: |
-          docker build -t devops-demo:ci .
-
-      - name: Configure AWS credentials
-        if: github.event_name == 'push'
-        uses: aws-actions/configure-aws-credentials@v4
+  frontend-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ap-south-1
-
-      - name: Login to Amazon ECR
-        if: github.event_name == 'push'
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
-      - name: Build, tag and push image to ECR
-        if: github.event_name == 'push'
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: aws-devops-pipeline
-          IMAGE_TAG: ${{ github.sha }}
+          node-version: "20"
+      - name: Install, lint, test, and build frontend
+        working-directory: frontend
         run: |
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-
+          npm ci
+          npm run lint
+          npm test
+          npm run build
