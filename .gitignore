@@ -9,3 +9,4 @@ __pycache__/
 kubectl
 node_modules/
 frontend/dist/
+backend/instance/
