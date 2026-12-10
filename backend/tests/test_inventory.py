@@ -1,4 +1,6 @@
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+
 from app.extensions import db
 from app.models import Category, Inventory, Material
 
@@ -146,3 +148,52 @@ def test_low_stock_warning_and_manual_adjustments(client, owner_headers, app):
     assert "restock" in reasons
     assert "sale" in reasons
     assert "correction" in reasons
+
+
+def test_movement_date_range_filter(client, owner_headers, app):
+    saree_cat_id, silk_id, _, _ = _get_ids(app)
+    now = datetime.now(timezone.utc)
+
+    restock = client.post(
+        "/api/v1/inventory/adjust",
+        json={
+            "category_id": saree_cat_id,
+            "material_id": silk_id,
+            "mode": "add",
+            "quantity": 2,
+            "note": "Range filter check",
+        },
+        headers=owner_headers,
+    )
+    assert restock.status_code == 200
+
+    inside = client.get(
+        "/api/v1/inventory/movements",
+        query_string={
+            "from": (now - timedelta(hours=1)).isoformat(),
+            "to": (now + timedelta(hours=1)).isoformat(),
+        },
+        headers=owner_headers,
+    )
+    assert inside.status_code == 200
+    rows = inside.get_json()["movements"]
+    assert len(rows) == 1
+    assert rows[0]["reason"] == "restock"
+
+    outside = client.get(
+        "/api/v1/inventory/movements",
+        query_string={
+            "from": (now + timedelta(hours=1)).isoformat(),
+            "to": (now + timedelta(hours=2)).isoformat(),
+        },
+        headers=owner_headers,
+    )
+    assert outside.status_code == 200
+    assert outside.get_json()["movements"] == []
+
+    invalid = client.get(
+        "/api/v1/inventory/movements",
+        query_string={"from": "not-a-date"},
+        headers=owner_headers,
+    )
+    assert invalid.status_code == 422

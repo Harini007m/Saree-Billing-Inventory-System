@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Boxes, Plus, SlidersHorizontal } from "lucide-react";
 import PageHeader from "../components/PageHeader";
+import StockMovementCalendar from "../components/StockMovementCalendar";
 import { apiFetch } from "../api/client";
-import { formatISTDateTime } from "../utils/money";
 
 export default function StockPage() {
   const queryClient = useQueryClient();
@@ -18,11 +18,6 @@ export default function StockPage() {
   const { data: invData, isLoading } = useQuery({
     queryKey: ["inventory"],
     queryFn: () => apiFetch("/inventory"),
-  });
-
-  const { data: movData } = useQuery({
-    queryKey: ["inventory-movements"],
-    queryFn: () => apiFetch("/inventory/movements"),
   });
 
   function openModal(item, adjustMode) {
@@ -61,7 +56,6 @@ export default function StockPage() {
   }
 
   const rows = invData?.inventory || [];
-  const movements = movData?.movements || [];
   const lowStockCount = rows.filter((row) => row.is_low_stock).length;
 
   return (
@@ -158,51 +152,7 @@ export default function StockPage() {
       </div>
 
       {/* Movement History */}
-      <div className="bg-white rounded-2xl border border-[#E8DFD5] p-5 space-y-3">
-        <h2 className="font-bold text-lg">Recent Stock Movements</h2>
-        {movements.length === 0 ? (
-          <div className="text-sm text-ink/60">No stock movements recorded yet.</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead>
-                <tr className="border-b border-[#E8DFD5] text-ink/65 text-xs">
-                  <th className="py-2">When</th>
-                  <th className="py-2">Item</th>
-                  <th className="py-2">Reason</th>
-                  <th className="py-2 text-right">Change</th>
-                  <th className="py-2 text-right">Balance</th>
-                  <th className="py-2 pl-4">Note</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F0E8DF]">
-                {movements.slice(0, 30).map((m) => (
-                  <tr key={m.id}>
-                    <td className="py-2 text-xs text-ink/65 whitespace-nowrap">
-                      {formatISTDateTime(m.created_at)}
-                    </td>
-                    <td className="py-2 font-medium">
-                      {m.category_name} — {m.material_name}
-                    </td>
-                    <td className="py-2 capitalize">{m.reason}</td>
-                    <td
-                      className={`py-2 text-right font-semibold tabular-nums ${
-                        m.delta >= 0 ? "text-success" : "text-danger"
-                      }`}
-                    >
-                      {m.delta >= 0 ? `+${m.delta}` : m.delta} {m.unit}
-                    </td>
-                    <td className="py-2 text-right tabular-nums">
-                      {m.balance_after} {m.unit}
-                    </td>
-                    <td className="py-2 pl-4 text-xs text-ink/75">{m.note}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      <StockMovementCalendar />
 
       {modalItem && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
