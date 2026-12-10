@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import BrandMark from "./BrandMark";
+import LowStockBell from "./LowStockBell";
 import { SHOP, BRAND } from "../config/shop";
 import { useAuth } from "../context/AuthContext";
 import { getLabels } from "../i18n/translations";
@@ -121,6 +122,7 @@ export default function Layout() {
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
+          {isOwner && <LowStockBell variant="mobile" />}
           <button
             type="button"
             onClick={toggleLang}
@@ -141,11 +143,24 @@ export default function Layout() {
       </header>
 
       {/* Main content */}
-      <main className="flex-1 pb-24 md:pb-6 overflow-x-hidden">
-        <div className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:p-8">
-          <Outlet />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="no-print sticky top-0 z-30 hidden items-center justify-between gap-3 border-b border-[#E8DFD5] bg-white/90 px-6 py-2 backdrop-blur md:flex lg:px-8">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink/40">
+            {new Intl.DateTimeFormat("en-IN", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            }).format(new Date())}
+          </div>
+          {isOwner && <LowStockBell />}
         </div>
-      </main>
+
+        <main className="flex-1 pb-24 md:pb-6 overflow-x-hidden">
+          <div className="mx-auto w-full max-w-7xl p-4 md:p-6 lg:p-8">
+            <Outlet />
+          </div>
+        </main>
+      </div>
 
       {/* Mobile bottom navigation */}
       <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#E8DFD5] flex justify-around safe-bottom">
