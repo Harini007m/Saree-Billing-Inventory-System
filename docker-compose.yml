@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-saree_billing}
       POSTGRES_USER: ${POSTGRES_USER:-saree_user}
@@ -17,6 +18,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-saree_user}:${POSTGRES_PASSWORD:-saree_local_dev_pw}@db:5432/${POSTGRES_DB:-saree_billing}
       SECRET_KEY: ${SECRET_KEY:-local-compose-secret-change-in-k8s}
@@ -37,6 +39,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+    restart: unless-stopped
     ports:
       - "8088:80"
     depends_on:
