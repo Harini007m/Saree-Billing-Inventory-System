@@ -2,6 +2,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import {
   BarChart3,
   Boxes,
+  CalendarDays,
   FileText,
   Languages,
   LogOut,
@@ -26,6 +27,7 @@ export default function Layout() {
     { to: "/customers", label: t.customers, icon: Users, show: true },
     { to: "/stock", label: t.stock, icon: Boxes, show: isOwner },
     { to: "/reports", label: t.reports, icon: BarChart3, show: isOwner },
+    { to: "/day-close", label: "Day Close", icon: CalendarDays, show: isOwner },
     { to: "/settings", label: t.settings, icon: Settings, show: isOwner },
   ].filter((n) => n.show);
 

@@ -143,6 +143,8 @@ def test_create_sale_e2e_idempotency_and_snapshot_immutability(client, owner_hea
         ],
     }
 
+    payload["payments"] = [{"mode": "cash", "amount_paise": 399000}]
+    payload["cash_received_paise"] = 399000
     r1 = client.post("/api/v1/sales", json=payload, headers=owner_headers)
     assert r1.status_code == 201, r1.get_json()
     sale = r1.get_json()["sale"]
@@ -193,6 +195,8 @@ def test_walkin_and_invalid_phone(client, staff_headers, app):
         json={
             "customer_phone": "12345",
             "items": [{"category_id": cat_id, "material_id": mat_id, "quantity": 1}],
+            "payments": [{"mode": "cash", "amount_paise": 89250}],
+            "cash_received_paise": 89250,
         },
         headers=staff_headers,
     )
@@ -200,7 +204,11 @@ def test_walkin_and_invalid_phone(client, staff_headers, app):
 
     walkin = client.post(
         "/api/v1/sales",
-        json={"items": [{"category_id": cat_id, "material_id": mat_id, "quantity": 1}]},
+        json={
+            "items": [{"category_id": cat_id, "material_id": mat_id, "quantity": 1}],
+            "payments": [{"mode": "cash", "amount_paise": 89250}],
+            "cash_received_paise": 89250,
+        },
         headers=staff_headers,
     )
     assert walkin.status_code == 201

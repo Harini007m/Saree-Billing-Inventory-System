@@ -97,6 +97,12 @@ def serialize_sale_item(i: SaleItem) -> dict:
 
 
 def serialize_sale(s: Sale, include_items: bool = True) -> dict:
+    payments = []
+    try:
+        for p in s.payments:
+            payments.append({"mode": p.payment_mode, "amount_paise": p.amount_paise})
+    except Exception:
+        payments = []
     data = {
         "id": s.id,
         "bill_no": s.bill_no,
@@ -114,6 +120,9 @@ def serialize_sale(s: Sale, include_items: bool = True) -> dict:
         "gst_inclusive": s.gst_inclusive,
         "gst_paise": s.gst_paise,
         "total_paise": s.total_paise,
+        "cash_received_paise": s.cash_received_paise,
+        "change_paise": s.change_paise,
+        "payments": payments,
         "status": s.status,
         "void_reason": s.void_reason,
         "voided_at": s.voided_at.isoformat() if s.voided_at else None,

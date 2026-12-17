@@ -238,6 +238,23 @@ export default function InvoicePage() {
             <span>Grand Total</span>
             <span className="text-primary tabular-nums">{formatINR(sale.total_paise)}</span>
           </div>
+          {Array.isArray(sale.payments) && sale.payments.length > 0 && (
+            <div className="pt-2 text-sm">
+              <div className="font-semibold mb-1">Payments</div>
+              {sale.payments.map((p, idx) => (
+                <div key={idx} className="flex justify-between text-ink/80">
+                  <span className="capitalize">{p.mode}</span>
+                  <span className="tabular-nums">{formatINR(p.amount_paise)}</span>
+                </div>
+              ))}
+              {sale.cash_received_paise != null && (
+                <>
+                  <div className="flex justify-between text-ink/80"><span>Cash received</span><span className="tabular-nums">{formatINR(sale.cash_received_paise)}</span></div>
+                  <div className="flex justify-between text-ink/80"><span>Change</span><span className="tabular-nums">{formatINR(sale.change_paise || 0)}</span></div>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         <p className="text-center text-ink/65 text-xs mt-6 pt-3 border-t border-dashed border-[#D8CEC4]">

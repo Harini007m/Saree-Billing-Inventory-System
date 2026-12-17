@@ -25,6 +25,8 @@ def test_daily_monthly_and_inventory_reports_exclude_voids(client, owner_headers
             "gst_rate_bps": 500,
             "gst_inclusive": False,
             "items": [{"category_id": cat_id, "material_id": mat_id, "quantity": 1, "amount_paise": 100000}],
+            "payments": [{"mode": "cash", "amount_paise": 94500}],
+            "cash_received_paise": 94500,
         },
         headers=owner_headers,
     )
@@ -36,6 +38,8 @@ def test_daily_monthly_and_inventory_reports_exclude_voids(client, owner_headers
         json={
             "gst_enabled": False,
             "items": [{"category_id": cat_id, "material_id": mat_id, "quantity": 1, "amount_paise": 200000}],
+            "payments": [{"mode": "cash", "amount_paise": 200000}],
+            "cash_received_paise": 200000,
         },
         headers=owner_headers,
     )

@@ -220,6 +220,10 @@ def create_sale(payload: dict, user_id: int) -> tuple[Sale, list[dict], bool]:
     if not items_in:
         raise ValidationError("At least one item is required to generate a bill.")
 
+    payments_in = payload.get("payments") or []
+    if not payments_in:
+        raise ValidationError("At least one payment method is required.")
+
     settings = db.session.get(ShopSettings, 1)
     if settings is None:
         settings = ShopSettings(id=1)
@@ -318,6 +322,38 @@ def create_sale(payload: dict, user_id: int) -> tuple[Sale, list[dict], bool]:
         gst_inclusive=gst_inclusive,
     )
 
+    # validate payments
+    from app.models import SalePayment
+
+    allowed_modes = {"cash", "upi", "card", "credit"}
+    payments_sum = 0
+    cash_sum = 0
+    for p in payments_in:
+        mode = str(p.get("mode") or "").strip().lower()
+        amt = int(p.get("amount_paise") or 0)
+        if mode not in allowed_modes:
+            raise ValidationError("Payment mode must be cash, upi, card, or credit.")
+        if amt <= 0:
+            raise ValidationError("Each payment amount must be greater than zero.")
+        payments_sum += amt
+        if mode == "cash":
+            cash_sum += amt
+    if payments_sum != totals.total_paise:
+        raise ValidationError("Payment amounts must add up to the bill total.")
+
+    cash_received_paise = payload.get("cash_received_paise")
+    change_paise = 0
+    if cash_sum > 0:
+        if cash_received_paise is None:
+            raise ValidationError("Cash received amount is required when cash is used.")
+        cash_received_paise = int(cash_received_paise)
+        if cash_received_paise < cash_sum:
+            raise ValidationError("Cash received cannot be less than cash portion.")
+        change_paise = cash_received_paise - cash_sum
+    else:
+        cash_received_paise = None
+        change_paise = 0
+
     sale = Sale(
         bill_no=_next_bill_no(),
         idempotency_key=idem_key,
@@ -334,12 +370,23 @@ def create_sale(payload: dict, user_id: int) -> tuple[Sale, list[dict], bool]:
         gst_inclusive=gst_inclusive,
         gst_paise=totals.gst_paise,
         total_paise=totals.total_paise,
+        cash_received_paise=cash_received_paise,
+        change_paise=change_paise,
         status="saved",
         created_by=user_id,
         items=sale_items,
     )
     db.session.add(sale)
     db.session.flush()
+
+    for p in payments_in:
+        db.session.add(
+            SalePayment(
+                sale_id=sale.id,
+                payment_mode=str(p.get("mode") or "").strip().lower(),
+                amount_paise=int(p.get("amount_paise") or 0),
+            )
+        )
 
     try:
         warnings = deduct_for_sale(sale, deduction_requests, settings, user_id)

@@ -77,6 +77,8 @@ def test_full_shop_lifecycle_integration(client, owner_headers, staff_headers):
                     "unit": "cm",
                 },
             ],
+            "payments": [{"mode": "cash", "amount_paise": 217350}],
+            "cash_received_paise": 217350,
         },
         headers=staff_headers,
     )

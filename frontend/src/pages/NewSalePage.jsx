@@ -53,6 +53,8 @@ export default function NewSalePage() {
   const [gstRatePercent, setGstRatePercent] = useState("5");
   const [gstInclusive, setGstInclusive] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => newIdempotencyKey());
+  const [payments, setPayments] = useState([{ mode: "cash", amount: "" }]);
+  const [cashReceived, setCashReceived] = useState("");
 
   // Current item builder state
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
@@ -372,6 +374,28 @@ export default function NewSalePage() {
       setSubmitError("Discount cannot exceed subtotal.");
       return;
     }
+    const payList = payments
+      .map((p) => ({ mode: p.mode, amount_paise: rupeesToPaise(p.amount) }))
+      .filter((p) => p.amount_paise > 0);
+    if (payList.length === 0) {
+      setSubmitError("Add at least one payment entry.");
+      return;
+    }
+    const paySum = payList.reduce((s, p) => s + p.amount_paise, 0);
+    if (paySum !== totals.totalPaise) {
+      setSubmitError(`Payment total (${formatINR(paySum)}) must equal bill total (${formatINR(totals.totalPaise)}).`);
+      return;
+    }
+    const hasCash = payList.some((p) => p.mode === "cash");
+    const cashSum = payList.filter((p) => p.mode === "cash").reduce((s, p) => s + p.amount_paise, 0);
+    let cashReceivedPaise = null;
+    if (hasCash) {
+      cashReceivedPaise = rupeesToPaise(cashReceived);
+      if (!cashReceivedPaise || cashReceivedPaise < cashSum) {
+        setSubmitError("Cash received must be at least the cash portion.");
+        return;
+      }
+    }
 
     setSubmitting(true);
     try {
@@ -386,6 +410,8 @@ export default function NewSalePage() {
           gst_enabled: gstEnabled,
           gst_rate_bps: gstEnabled ? gstRateBps : 0,
           gst_inclusive: gstInclusive,
+          payments: payList,
+          cash_received_paise: cashReceivedPaise,
           items: items.map((it) => ({
             category_id: it.category_id,
             material_id: it.material_id,
@@ -880,6 +906,48 @@ export default function NewSalePage() {
                 {formatINR(totals.totalPaise)}
               </span>
             </div>
+          </div>
+
+          {/* Payments */}
+          <div className="border-t border-[#E8DFD5] pt-3 space-y-2">
+            <div className="text-sm font-semibold">Payments</div>
+            {payments.map((p, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <select
+                  value={p.mode}
+                  onChange={(e) => setPayments((prev) => prev.map((x, i) => i === idx ? { ...x, mode: e.target.value } : x))}
+                  className="px-2 py-2 rounded-lg border border-[#D8CEC4] text-sm min-h-[40px]"
+                >
+                  <option value="cash">Cash</option>
+                  <option value="upi">UPI</option>
+                  <option value="card">Card</option>
+                  <option value="credit">Credit</option>
+                </select>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="Amount ₹"
+                  value={p.amount}
+                  onChange={(e) => setPayments((prev) => prev.map((x, i) => i === idx ? { ...x, amount: e.target.value } : x))}
+                  className="flex-1 px-3 py-2 rounded-lg border border-[#D8CEC4] text-sm min-h-[40px] tabular-nums"
+                />
+                {payments.length > 1 && (
+                  <button type="button" onClick={() => setPayments((prev) => prev.filter((_, i) => i !== idx))} className="px-2 py-2 text-danger text-sm">Remove</button>
+                )}
+              </div>
+            ))}
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setPayments((prev) => [...prev, { mode: "cash", amount: "" }])} className="text-sm text-primary font-medium">+ Add payment</button>
+              <button type="button" onClick={() => { const remaining = totals.totalPaise - payments.reduce((s, p) => s + rupeesToPaise(p.amount), 0); if (remaining > 0) setPayments((prev) => [...prev, { mode: "cash", amount: (remaining/100).toFixed(2) }]); }} className="text-sm text-ink/60">Fill remaining</button>
+            </div>
+            {payments.some((p) => p.mode === "cash") && (
+              <div>
+                <label className="block text-xs font-semibold text-ink/70 mb-1">Cash received (₹)</label>
+                <input type="number" step="0.01" min="0" value={cashReceived} onChange={(e) => setCashReceived(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-[#D8CEC4] min-h-[40px] tabular-nums" placeholder="0.00" />
+                {(() => { const cashSum = payments.filter(p => p.mode === "cash").reduce((s,p) => s + rupeesToPaise(p.amount), 0); const recv = rupeesToPaise(cashReceived); const change = recv - cashSum; return recv >= cashSum && cashSum > 0 ? <div className="text-xs text-success mt-1">Change: {formatINR(change)}</div> : cashSum > 0 && recv > 0 && recv < cashSum ? <div className="text-xs text-danger mt-1">Received is less than cash portion</div> : null; })()}
+              </div>
+            )}
           </div>
 
           {submitError && (

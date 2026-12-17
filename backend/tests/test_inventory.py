@@ -28,7 +28,9 @@ def test_atomic_deduction_cm_conversion_and_void_reversal(client, owner_headers,
             "items": [
                 {"category_id": saree_cat_id, "material_id": silk_id, "quantity": 2},
                 {"category_id": fabric_cat_id, "material_id": cotton_fab_id, "quantity": 150, "unit": "cm"},
-            ]
+            ],
+            "payments": [{"mode": "cash", "amount_paise": 963900}],
+            "cash_received_paise": 963900,
         },
         headers=owner_headers,
     )
@@ -83,7 +85,9 @@ def test_insufficient_stock_blocks_and_rolls_back_atomically(client, owner_heade
             "items": [
                 {"category_id": fabric_cat_id, "material_id": cotton_fab_id, "quantity": 1},
                 {"category_id": saree_cat_id, "material_id": silk_id, "quantity": 99},
-            ]
+            ],
+            "payments": [{"mode": "cash", "amount_paise": 46790100}],
+            "cash_received_paise": 46790100,
         },
         headers=owner_headers,
     )
@@ -120,7 +124,11 @@ def test_low_stock_warning_and_manual_adjustments(client, owner_headers, app):
 
     sale = client.post(
         "/api/v1/sales",
-        json={"items": [{"category_id": saree_cat_id, "material_id": silk_id, "quantity": 3}]},
+        json={
+            "items": [{"category_id": saree_cat_id, "material_id": silk_id, "quantity": 3}],
+            "payments": [{"mode": "cash", "amount_paise": 1417500}],
+            "cash_received_paise": 1417500,
+        },
         headers=owner_headers,
     )
     assert sale.status_code == 201

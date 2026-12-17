@@ -56,11 +56,18 @@ class SaleItemInput(BaseModel):
     deduct_stock: bool | None = None
 
 
+class PaymentInput(BaseModel):
+    mode: Literal["cash", "upi", "card", "credit"]
+    amount_paise: int = Field(gt=0)
+
+
 class CreateSaleInput(BaseModel):
     idempotency_key: str | None = Field(default=None, max_length=64)
     customer_name: str | None = Field(default=None, max_length=120)
     customer_phone: str | None = Field(default=None, max_length=15)
     items: list[SaleItemInput] = Field(min_length=1)
+    payments: list[PaymentInput] = Field(min_length=1)
+    cash_received_paise: int | None = Field(default=None, ge=0)
     discount_type: Literal["none", "flat", "percent"] = "none"
     discount_value: Decimal = Field(default=Decimal("0.00"), ge=0)
     gst_enabled: bool | None = None

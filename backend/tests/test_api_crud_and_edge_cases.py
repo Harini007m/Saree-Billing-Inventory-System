@@ -116,6 +116,8 @@ def test_customers_sales_search_and_shop_settings(client, owner_headers, staff_h
             "customer_name": "Ananya R",
             "customer_phone": "9988776655",
             "items": [{"category_id": cat_id, "material_id": mat_id, "quantity": 20}],
+            "payments": [{"mode": "cash", "amount_paise": 9450000}],
+            "cash_received_paise": 9450000,
         },
         headers=staff_headers,
     )

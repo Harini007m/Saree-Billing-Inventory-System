@@ -84,6 +84,8 @@ class Sale(db.Model):
     gst_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
 
     total_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    cash_received_paise: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    change_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="saved")
     void_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -103,6 +105,9 @@ class Sale(db.Model):
     voider = relationship("User", foreign_keys=[voided_by])
     items = relationship(
         "SaleItem", back_populates="sale", cascade="all, delete-orphan", order_by="SaleItem.id"
+    )
+    payments = relationship(
+        "SalePayment", back_populates="sale", cascade="all, delete-orphan", order_by="SalePayment.id"
     )
 
 
@@ -133,6 +138,22 @@ class SaleItem(db.Model):
     deduct_stock: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     sale = relationship("Sale", back_populates="items")
+
+
+class SalePayment(db.Model):
+    """Split payment lines for a sale."""
+
+    __tablename__ = "sale_payments"
+    __table_args__ = (Index("ix_sale_payments_sale_id", "sale_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sale_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("sales.id", ondelete="CASCADE"), nullable=False
+    )
+    payment_mode: Mapped[str] = mapped_column(String(16), nullable=False)
+    amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+    sale = relationship("Sale", back_populates="payments")
 
 
 class StockMovement(db.Model):

@@ -10,6 +10,7 @@ import CustomersPage from "./pages/CustomersPage";
 import StockPage from "./pages/StockPage";
 import ReportsPage from "./pages/ReportsPage";
 import SettingsPage from "./pages/SettingsPage";
+import DayClosePage from "./pages/DayClosePage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -66,6 +67,14 @@ export function AppRoutes() {
           element={
             <ProtectedRoute ownerOnly>
               <ReportsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/day-close"
+          element={
+            <ProtectedRoute ownerOnly>
+              <DayClosePage />
             </ProtectedRoute>
           }
         />
