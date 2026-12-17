@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, IndianRupee } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import { apiFetch } from "../api/client";
-import { formatINR, formatISTDateTime } from "../utils/money";
+import { formatINR } from "../utils/money";
 
 function todayIST() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
@@ -13,7 +13,7 @@ export default function DayClosePage() {
   const [dateStr, setDateStr] = useState(todayIST);
   const [countedCashInput, setCountedCashInput] = useState("");
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ["day-close", dateStr],
     queryFn: () => apiFetch(`/reports/day-close?date=${dateStr}`),
   });
