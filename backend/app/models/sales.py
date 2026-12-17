@@ -84,6 +84,9 @@ class Sale(db.Model):
     gst_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
 
     total_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    exchange_credit_paise: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0
+    )
     cash_received_paise: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     change_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="saved")
@@ -154,6 +157,79 @@ class SalePayment(db.Model):
     amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
     sale = relationship("Sale", back_populates="payments")
+
+
+class SaleExchange(db.Model):
+    """Record of a partial return against an original bill and its replacement bill."""
+
+    __tablename__ = "sale_exchanges"
+    __table_args__ = (
+        Index("ix_sale_exchanges_original_sale_id", "original_sale_id"),
+        Index("ix_sale_exchanges_new_sale_id", "new_sale_id"),
+        Index("ix_sale_exchanges_created_at", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exchange_no: Mapped[str] = mapped_column(
+        String(32), unique=True, nullable=False, index=True
+    )
+    original_sale_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("sales.id", ondelete="RESTRICT"), nullable=False
+    )
+    new_sale_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("sales.id", ondelete="RESTRICT"), nullable=False
+    )
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    return_credit_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    new_total_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    net_payable_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    created_by: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow
+    )
+
+    original_sale = relationship("Sale", foreign_keys=[original_sale_id])
+    new_sale = relationship("Sale", foreign_keys=[new_sale_id])
+    creator = relationship("User")
+    items = relationship(
+        "SaleExchangeItem",
+        back_populates="exchange",
+        cascade="all, delete-orphan",
+        order_by="SaleExchangeItem.id",
+    )
+
+
+class SaleExchangeItem(db.Model):
+    """Snapshot of a returned line item and the credit it generated."""
+
+    __tablename__ = "sale_exchange_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    exchange_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("sale_exchanges.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    sale_item_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("sale_items.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    category_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True
+    )
+    material_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("materials.id", ondelete="SET NULL"), nullable=True
+    )
+    category_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    material_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    option_names: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    quantity: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), nullable=False, default=Decimal("1.00")
+    )
+    unit: Mapped[str] = mapped_column(String(20), nullable=False, default="piece")
+    credit_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+
+    exchange = relationship("SaleExchange", back_populates="items")
+    sale_item = relationship("SaleItem")
 
 
 class StockMovement(db.Model):

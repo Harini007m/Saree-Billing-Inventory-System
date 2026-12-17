@@ -5,6 +5,7 @@ import Layout from "./components/Layout";
 import LoginPage from "./pages/LoginPage";
 import NewSalePage from "./pages/NewSalePage";
 import InvoicePage from "./pages/InvoicePage";
+import ExchangePage from "./pages/ExchangePage";
 import BillsPage from "./pages/BillsPage";
 import CustomersPage from "./pages/CustomersPage";
 import StockPage from "./pages/StockPage";
@@ -53,6 +54,14 @@ export function AppRoutes() {
         <Route path="/" element={<NewSalePage />} />
         <Route path="/bills" element={<BillsPage />} />
         <Route path="/bills/:id" element={<InvoicePage />} />
+        <Route
+          path="/bills/:id/exchange"
+          element={
+            <ProtectedRoute ownerOnly>
+              <ExchangePage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/customers" element={<CustomersPage />} />
         <Route
           path="/stock"

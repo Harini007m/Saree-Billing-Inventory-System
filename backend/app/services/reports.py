@@ -3,10 +3,11 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import func
 from sqlalchemy.orm import selectinload
 
 from app.extensions import db
-from app.models import Inventory, Sale
+from app.models import Inventory, Sale, SaleExchange, SaleExchangeItem
 from app.services.errors import ValidationError
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -86,6 +87,97 @@ def _aggregate_sales(sales: list[Sale]) -> dict:
     }
 
 
+def serialize_exchange(exchange: SaleExchange) -> dict:
+    """Lightweight exchange view for reports (avoids an API-layer import)."""
+    return {
+        "id": exchange.id,
+        "exchange_no": exchange.exchange_no,
+        "original_sale_id": exchange.original_sale_id,
+        "new_sale_id": exchange.new_sale_id,
+        "reason": exchange.reason,
+        "return_credit_paise": exchange.return_credit_paise,
+        "new_total_paise": exchange.new_total_paise,
+        "net_payable_paise": exchange.net_payable_paise,
+        "created_by": exchange.created_by,
+        "created_at": exchange.created_at.isoformat() if exchange.created_at else None,
+        "items": [
+            {
+                "id": item.id,
+                "sale_item_id": item.sale_item_id,
+                "category_id": item.category_id,
+                "material_id": item.material_id,
+                "category_name": item.category_name,
+                "material_name": item.material_name,
+                "option_names": item.option_names,
+                "quantity": float(item.quantity),
+                "unit": item.unit,
+                "credit_paise": item.credit_paise,
+            }
+            for item in exchange.items
+        ],
+    }
+
+
+def _returns_summary(start_utc: datetime, end_utc: datetime) -> dict:
+    """Aggregate partial returns/exchanges created in a UTC time window."""
+    exchanges = db.session.scalars(
+        db.select(SaleExchange)
+        .options(selectinload(SaleExchange.items))
+        .where(
+            SaleExchange.created_at >= start_utc,
+            SaleExchange.created_at < end_utc,
+        )
+    ).all()
+    exchange_ids = [e.id for e in exchanges]
+    returned_item_count = (
+        int(
+            db.session.scalar(
+                db.select(func.count()).where(
+                    SaleExchangeItem.exchange_id.in_(exchange_ids)
+                )
+            )
+            or 0
+        )
+        if exchange_ids
+        else 0
+    )
+    return {
+        "exchange_count": len(exchanges),
+        "returned_item_count": returned_item_count,
+        "return_credit_paise": sum(e.return_credit_paise for e in exchanges),
+        "net_payable_paise": sum(e.net_payable_paise for e in exchanges),
+    }
+
+
+def get_exchanges_report(from_str: str | None, to_str: str | None) -> dict:
+    """Return exchange records within an optional inclusive IST date range."""
+    stmt = db.select(SaleExchange).options(selectinload(SaleExchange.items))
+
+    if from_str:
+        try:
+            d_from = date.fromisoformat(from_str)
+        except ValueError as exc:
+            raise ValidationError("Invalid 'from' date. Use YYYY-MM-DD.") from exc
+        start_local = datetime.combine(d_from, time.min, tzinfo=IST)
+        stmt = stmt.where(SaleExchange.created_at >= start_local.astimezone(timezone.utc))
+
+    if to_str:
+        try:
+            d_to = date.fromisoformat(to_str)
+        except ValueError as exc:
+            raise ValidationError("Invalid 'to' date. Use YYYY-MM-DD.") from exc
+        end_local = datetime.combine(d_to, time.min, tzinfo=IST) + timedelta(days=1)
+        stmt = stmt.where(SaleExchange.created_at < end_local.astimezone(timezone.utc))
+
+    rows = db.session.scalars(stmt.order_by(SaleExchange.created_at.desc())).all()
+    return {
+        "exchange_count": len(rows),
+        "return_credit_paise": sum(e.return_credit_paise for e in rows),
+        "net_payable_paise": sum(e.net_payable_paise for e in rows),
+        "exchanges": [serialize_exchange(e) for e in rows],
+    }
+
+
 def get_daily_report(target_date_str: str | None) -> dict:
     """Return sales, discount, GST, and breakdown totals for a single IST calendar date."""
     if target_date_str:
@@ -113,6 +205,11 @@ def get_daily_report(target_date_str: str | None) -> dict:
 
     summary = _aggregate_sales(sales)
     summary["date"] = target_date.isoformat()
+    returns = _returns_summary(start_utc, end_utc)
+    summary["returns_summary"] = returns
+    summary["net_revenue_paise"] = (
+        summary["total_revenue_paise"] - returns["return_credit_paise"]
+    )
     return summary
 
 
@@ -151,6 +248,11 @@ def get_monthly_report(target_month_str: str | None) -> dict:
 
     summary = _aggregate_sales(sales)
     summary["month"] = f"{start_date.year:04d}-{start_date.month:02d}"
+    returns = _returns_summary(start_utc, end_utc)
+    summary["returns_summary"] = returns
+    summary["net_revenue_paise"] = (
+        summary["total_revenue_paise"] - returns["return_credit_paise"]
+    )
 
     day_map: dict[str, dict] = {}
     for sale in sales:

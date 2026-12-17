@@ -5,6 +5,8 @@ from app.models import (
     ItemOption,
     Material,
     Sale,
+    SaleExchange,
+    SaleExchangeItem,
     SaleItem,
     ShopSettings,
     StockMovement,
@@ -120,6 +122,7 @@ def serialize_sale(s: Sale, include_items: bool = True) -> dict:
         "gst_inclusive": s.gst_inclusive,
         "gst_paise": s.gst_paise,
         "total_paise": s.total_paise,
+        "exchange_credit_paise": getattr(s, "exchange_credit_paise", 0),
         "cash_received_paise": s.cash_received_paise,
         "change_paise": s.change_paise,
         "payments": payments,
@@ -132,6 +135,37 @@ def serialize_sale(s: Sale, include_items: bool = True) -> dict:
     if include_items:
         data["items"] = [serialize_sale_item(i) for i in s.items]
     return data
+
+
+def serialize_exchange_item(item: SaleExchangeItem) -> dict:
+    return {
+        "id": item.id,
+        "sale_item_id": item.sale_item_id,
+        "category_id": item.category_id,
+        "material_id": item.material_id,
+        "category_name": item.category_name,
+        "material_name": item.material_name,
+        "option_names": item.option_names,
+        "quantity": float(item.quantity),
+        "unit": item.unit,
+        "credit_paise": item.credit_paise,
+    }
+
+
+def serialize_exchange(exchange: SaleExchange) -> dict:
+    return {
+        "id": exchange.id,
+        "exchange_no": exchange.exchange_no,
+        "original_sale_id": exchange.original_sale_id,
+        "new_sale_id": exchange.new_sale_id,
+        "reason": exchange.reason,
+        "return_credit_paise": exchange.return_credit_paise,
+        "new_total_paise": exchange.new_total_paise,
+        "net_payable_paise": exchange.net_payable_paise,
+        "created_by": exchange.created_by,
+        "created_at": exchange.created_at.isoformat() if exchange.created_at else None,
+        "items": [serialize_exchange_item(i) for i in exchange.items],
+    }
 
 
 def serialize_inventory(inv: Inventory) -> dict:

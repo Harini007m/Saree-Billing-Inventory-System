@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -8,6 +9,7 @@ import {
   IndianRupee,
   Landmark,
   ReceiptText,
+  Undo2,
 } from "lucide-react";
 import PageHeader from "../components/PageHeader";
 import { apiFetch } from "../api/client";
@@ -15,6 +17,12 @@ import { formatINR } from "../utils/money";
 
 function todayIST() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+}
+
+function monthEnd(monthStr) {
+  const [year, month] = monthStr.split("-").map(Number);
+  const lastDay = new Date(year, month, 0).getDate();
+  return `${monthStr}-${String(lastDay).padStart(2, "0")}`;
 }
 
 function StatCard({ label, value, hint, icon: Icon, accent = "text-ink" }) {
@@ -52,6 +60,19 @@ export default function ReportsPage() {
     queryKey: ["report-inventory"],
     queryFn: () => apiFetch("/reports/inventory"),
     enabled: tab === "inventory",
+  });
+
+  const exchangeRange =
+    tab === "daily"
+      ? { from: dateStr, to: dateStr }
+      : { from: `${monthStr}-01`, to: monthEnd(monthStr) };
+  const { data: exchangeReport } = useQuery({
+    queryKey: ["report-exchanges", exchangeRange.from, exchangeRange.to],
+    queryFn: () =>
+      apiFetch(
+        `/reports/exchanges?from=${exchangeRange.from}&to=${exchangeRange.to}`
+      ),
+    enabled: tab !== "inventory",
   });
 
   const maxCatAmount = Math.max(
@@ -185,6 +206,86 @@ export default function ReportsPage() {
               hint={`Taxable: ${formatINR(salesReport.gst_summary.taxable_paise)}`}
               icon={Landmark}
             />
+          </div>
+
+          {/* Returns & Exchanges are disclosed separately from sales. */}
+          <div className="bg-white p-5 rounded-2xl border border-[#E8DFD5] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-lg flex items-center gap-2">
+                <Undo2 className="h-5 w-5 text-primary" />
+                Returns &amp; Exchanges
+              </h2>
+              <span className="text-xs text-ink/55">
+                Original bills stay in sales; credit is shown separately.
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <StatCard
+                label="Exchanges"
+                value={salesReport.returns_summary.exchange_count}
+                icon={Undo2}
+              />
+              <StatCard
+                label="Return Credit"
+                value={formatINR(salesReport.returns_summary.return_credit_paise)}
+                hint={`${salesReport.returns_summary.returned_item_count} item(s) returned`}
+                icon={IndianRupee}
+                accent="text-success"
+              />
+              <StatCard
+                label="Net Revenue"
+                value={formatINR(salesReport.net_revenue_paise)}
+                hint={`Gross sales: ${formatINR(salesReport.total_revenue_paise)}`}
+                icon={IndianRupee}
+                accent="text-primary"
+              />
+            </div>
+
+            {(exchangeReport?.exchanges || []).length === 0 ? (
+              <div className="text-sm text-ink/55">No exchanges in this period.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-y border-[#D8CEC4] text-xs text-ink/70">
+                      <th className="py-2">Exchange</th>
+                      <th className="py-2">Returned items</th>
+                      <th className="py-2 text-right">Credit</th>
+                      <th className="py-2 text-right">Paid</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0E8DF]">
+                    {exchangeReport.exchanges.map((ex) => (
+                      <tr key={ex.id}>
+                        <td className="py-2 font-semibold whitespace-nowrap">
+                          <Link
+                            to={`/bills/${ex.original_sale_id}`}
+                            className="text-primary hover:underline"
+                          >
+                            {ex.exchange_no}
+                          </Link>
+                        </td>
+                        <td className="py-2 text-ink/75">
+                          {ex.items
+                            .map(
+                              (item) =>
+                                `${item.material_name} (${item.quantity} ${item.unit})`
+                            )
+                            .join(", ")}
+                        </td>
+                        <td className="py-2 text-right tabular-nums text-success">
+                          {formatINR(ex.return_credit_paise)}
+                        </td>
+                        <td className="py-2 text-right tabular-nums">
+                          {formatINR(ex.net_payable_paise)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {/* Category Breakdown Bars */}

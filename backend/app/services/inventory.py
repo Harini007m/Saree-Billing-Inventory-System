@@ -1,7 +1,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 
 from app.extensions import db
-from app.models import Category, Inventory, Material, Sale, ShopSettings, StockMovement
+from app.models import Category, Inventory, Material, Sale, SaleItem, ShopSettings, StockMovement
 from app.services.errors import InsufficientStockError, NotFoundError, ValidationError
 
 
@@ -180,6 +180,52 @@ def reverse_sale_stock(sale: Sale, user_id: int) -> None:
                 reason="void",
                 sale_id=sale.id,
                 note=f"Voided {sale.bill_no}: {sale.void_reason or ''}".strip(),
+                created_by=user_id,
+            )
+        )
+
+
+def restore_returned_stock(
+    sale: Sale,
+    returns: list[tuple[SaleItem, Decimal]],
+    user_id: int,
+    reference: str,
+    default_threshold: Decimal,
+) -> None:
+    """Add returned items back to stock with an audit movement per material."""
+    grouped: dict[tuple[int, int], tuple[Category, Material, Decimal]] = {}
+    for item, return_qty in returns:
+        if not item.deduct_stock:
+            continue
+        category = db.session.get(Category, item.category_id) if item.category_id else None
+        material = db.session.get(Material, item.material_id) if item.material_id else None
+        if not category or not material:
+            raise ValidationError(
+                f"Cannot restock '{item.category_name} - {item.material_name}': "
+                "its catalog entry is no longer available."
+            )
+        inv_unit = default_inventory_unit(category)
+        delta_qty = to_inventory_delta(return_qty, item.unit, inv_unit)
+        key = (category.id, material.id)
+        if key in grouped:
+            prev_cat, prev_mat, prev_qty = grouped[key]
+            grouped[key] = (prev_cat, prev_mat, prev_qty + delta_qty)
+        else:
+            grouped[key] = (category, material, delta_qty)
+
+    for key in sorted(grouped.keys()):
+        category, material, delta_qty = grouped[key]
+        inv = get_or_create_inventory(category, material, default_threshold, lock=True)
+        new_qty = quantize_qty(Decimal(str(inv.quantity)) + delta_qty)
+        inv.quantity = new_qty
+        db.session.add(
+            StockMovement(
+                inventory_id=inv.id,
+                delta=quantize_qty(delta_qty),
+                balance_after=new_qty,
+                reason="return",
+                sale_id=sale.id,
+                note=f"{reference} - returned from {sale.bill_no}"[:255],
                 created_by=user_id,
             )
         )

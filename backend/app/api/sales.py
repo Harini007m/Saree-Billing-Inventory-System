@@ -5,12 +5,12 @@ from flask import Blueprint, g, jsonify, request
 from sqlalchemy import or_
 from sqlalchemy.orm import selectinload
 
-from app.api.serializers import serialize_sale, serialize_shop_settings
+from app.api.serializers import serialize_exchange, serialize_sale, serialize_shop_settings
 from app.extensions import db
-from app.models import Sale, ShopSettings
-from app.schemas import CreateSaleInput, VoidSaleInput, parse_json
+from app.models import Sale, SaleExchange, ShopSettings
+from app.schemas import CreateExchangeInput, CreateSaleInput, VoidSaleInput, parse_json
 from app.services.auth import require_auth, require_role
-from app.services.billing import create_sale, void_sale
+from app.services.billing import create_exchange, create_sale, void_sale
 from app.services.errors import NotFoundError, ValidationError
 
 sales_bp = Blueprint("sales", __name__, url_prefix="/api/v1/sales")
@@ -106,3 +106,43 @@ def void_bill(sale_id: int):
     body = parse_json(VoidSaleInput, request.get_json(silent=True))
     sale = void_sale(sale_id, body.reason, g.current_user.id)
     return jsonify({"sale": serialize_sale(sale)})
+
+
+@sales_bp.post("/<int:sale_id>/exchange")
+@require_role("owner")
+def exchange_bill(sale_id: int):
+    """Return selected items from a saved bill and create a replacement bill."""
+    body = parse_json(CreateExchangeInput, request.get_json(silent=True))
+    exchange, new_sale, warnings = create_exchange(
+        body.model_dump(), sale_id, g.current_user.id
+    )
+    original = db.session.get(Sale, sale_id)
+    return (
+        jsonify(
+            {
+                "exchange": serialize_exchange(exchange),
+                "original_sale": serialize_sale(original),
+                "new_sale": serialize_sale(new_sale),
+                "warnings": warnings,
+            }
+        ),
+        201,
+    )
+
+
+@sales_bp.get("/<int:sale_id>/exchanges")
+@require_auth
+def list_bill_exchanges(sale_id: int):
+    """List return/exchange records linked to an original bill."""
+    rows = db.session.scalars(
+        db.select(SaleExchange)
+        .options(selectinload(SaleExchange.items))
+        .where(
+            or_(
+                SaleExchange.original_sale_id == sale_id,
+                SaleExchange.new_sale_id == sale_id,
+            )
+        )
+        .order_by(SaleExchange.created_at.asc(), SaleExchange.id.asc())
+    ).all()
+    return jsonify({"exchanges": [serialize_exchange(e) for e in rows]})

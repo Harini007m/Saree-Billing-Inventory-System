@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, Ban, PlusCircle, Printer } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Ban, PlusCircle, Printer, RefreshCcw } from "lucide-react";
 import { SHOP } from "../config/shop";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -26,6 +26,13 @@ export default function InvoicePage() {
     queryKey: ["sale", id],
     queryFn: () => apiFetch(`/sales/${id}`),
   });
+
+  const { data: exchangeData } = useQuery({
+    queryKey: ["sale-exchanges", id],
+    queryFn: () => apiFetch(`/sales/${id}/exchanges`),
+    enabled: isOwner,
+  });
+  const exchanges = exchangeData?.exchanges || [];
 
   async function handleVoid(e) {
     e.preventDefault();
@@ -99,6 +106,15 @@ export default function InvoicePage() {
 
         <div className="flex items-center gap-2">
           {isOwner && sale.status === "saved" && (
+            <Link
+              to={`/bills/${id}/exchange`}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-primary text-primary hover:bg-blue-50 font-medium min-h-[44px]"
+            >
+              <RefreshCcw className="w-4 h-4" />
+              Exchange / Return
+            </Link>
+          )}
+          {isOwner && sale.status === "saved" && (
             <button
               type="button"
               onClick={() => setShowVoidModal(true)}
@@ -125,6 +141,37 @@ export default function InvoicePage() {
             <div key={i} className="flex items-center gap-2 text-sm text-amber-900">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{w.message}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Partial returns / exchanges linked to this bill */}
+      {exchanges.length > 0 && (
+        <div className="no-print bg-white border border-[#E8DFD5] rounded-xl p-4 space-y-3">
+          <h2 className="font-bold text-lg">Returned / exchanged items</h2>
+          {exchanges.map((ex) => (
+            <div key={ex.id} className="border border-[#EFE7DF] rounded-xl p-3 space-y-1.5">
+              <div className="flex flex-wrap justify-between gap-2 text-sm">
+                <span className="font-semibold text-primary">{ex.exchange_no}</span>
+                <span className="text-ink/70">
+                  Credit: <strong className="text-success">{formatINR(ex.return_credit_paise)}</strong>
+                  {" • "}New bill:{" "}
+                  <Link to={`/bills/${ex.new_sale_id}`} className="underline">
+                    #{ex.new_sale_id}
+                  </Link>
+                </span>
+              </div>
+              {ex.items.map((item) => (
+                <div key={item.id} className="flex justify-between text-xs text-ink/75 pl-2">
+                  <span>
+                    {item.category_name} — {item.material_name} ({item.quantity} {item.unit})
+                    {item.option_names ? ` • ${item.option_names}` : ""}
+                  </span>
+                  <span className="tabular-nums">{formatINR(item.credit_paise)}</span>
+                </div>
+              ))}
+              {ex.reason && <div className="text-xs text-ink/55 italic">{ex.reason}</div>}
             </div>
           ))}
         </div>
@@ -238,6 +285,20 @@ export default function InvoicePage() {
             <span>Grand Total</span>
             <span className="text-primary tabular-nums">{formatINR(sale.total_paise)}</span>
           </div>
+          {sale.exchange_credit_paise > 0 && (
+            <>
+              <div className="flex justify-between text-success">
+                <span>Less: exchange credit (returned items)</span>
+                <span className="tabular-nums">− {formatINR(sale.exchange_credit_paise)}</span>
+              </div>
+              <div className="flex justify-between font-semibold">
+                <span>Payable at counter</span>
+                <span className="tabular-nums">
+                  {formatINR(sale.total_paise - sale.exchange_credit_paise)}
+                </span>
+              </div>
+            </>
+          )}
           {Array.isArray(sale.payments) && sale.payments.length > 0 && (
             <div className="pt-2 text-sm">
               <div className="font-semibold mb-1">Payments</div>

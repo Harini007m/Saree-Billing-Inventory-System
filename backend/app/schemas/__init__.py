@@ -79,6 +79,28 @@ class VoidSaleInput(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
 
 
+class ReturnItemInput(BaseModel):
+    """A line from the original bill being returned, with the returned quantity."""
+
+    sale_item_id: int
+    quantity: Decimal = Field(default=Decimal("1.00"), gt=0)
+
+
+class CreateExchangeInput(BaseModel):
+    """Partial return + replacement bill. Payments cover only the net payable."""
+
+    return_items: list[ReturnItemInput] = Field(min_length=1)
+    items: list[SaleItemInput] = Field(min_length=1)
+    payments: list[PaymentInput] = Field(default_factory=list)
+    cash_received_paise: int | None = Field(default=None, ge=0)
+    reason: str | None = Field(default=None, max_length=500)
+    discount_type: Literal["none", "flat", "percent"] = "none"
+    discount_value: Decimal = Field(default=Decimal("0.00"), ge=0)
+    gst_enabled: bool | None = None
+    gst_rate_bps: int | None = Field(default=None, ge=0, le=10000)
+    gst_inclusive: bool | None = None
+
+
 class CustomerInput(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     phone: str = Field(pattern=r"^\d{10}$")

@@ -24,6 +24,11 @@ BILLS_VOIDED_TOTAL = Counter(
     "Total bills voided",
 )
 
+EXCHANGES_CREATED_TOTAL = Counter(
+    "exchanges_created_total",
+    "Total partial returns / exchanges processed",
+)
+
 REVENUE_PAISE_TOTAL = Counter(
     "revenue_paise_total",
     "Cumulative billed revenue in paise",

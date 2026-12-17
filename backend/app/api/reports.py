@@ -6,6 +6,7 @@ from flask import Blueprint, jsonify, request
 from app.services.auth import require_role
 from app.services.reports import (
     get_daily_report,
+    get_exchanges_report,
     get_inventory_report,
     get_monthly_report,
 )
@@ -33,11 +34,19 @@ def inventory_report():
     return jsonify(get_inventory_report())
 
 
+@reports_bp.get("/exchanges")
+@require_role("owner")
+def exchanges_report():
+    return jsonify(
+        get_exchanges_report(request.args.get("from"), request.args.get("to"))
+    )
+
+
 @reports_bp.get("/day-close")
 @require_role("owner")
 def day_close_report():
     from sqlalchemy.orm import selectinload
-    from app.models import Sale
+    from app.models import Sale, SaleExchange
     from app.extensions import db
     from app.services.errors import ValidationError
 
@@ -78,14 +87,24 @@ def day_close_report():
         {"mode": "card", "amount_paise": card_paise},
         {"mode": "credit", "amount_paise": credit_paise},
     ]
+    exchanges = db.session.scalars(
+        db.select(SaleExchange).where(
+            SaleExchange.created_at >= start_utc,
+            SaleExchange.created_at <= end_utc,
+        )
+    ).all()
     return jsonify({
         "date": target.isoformat(),
         "bill_count": len(saved),
         "void_count": len(voided),
         "voided_amount_paise": sum(s.total_paise for s in voided),
+        "exchange_count": len(exchanges),
+        "return_credit_paise": sum(e.return_credit_paise for e in exchanges),
         "totals": {
             "total_sales_paise": sum(s.total_paise for s in saved),
             "cash_expected_paise": cash_paise,
             "by_mode": by_mode_list,
+            "exchange_count": len(exchanges),
+            "return_credit_paise": sum(e.return_credit_paise for e in exchanges),
         },
     })

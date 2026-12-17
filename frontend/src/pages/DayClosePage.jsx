@@ -84,6 +84,24 @@ export default function DayClosePage() {
             )}
           </div>
 
+          <div className="bg-white p-5 rounded-2xl border border-[#E8DFD5] space-y-2">
+            <h2 className="font-bold text-lg">Returns &amp; exchanges today</h2>
+            <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+              <div>
+                Exchanges: <strong>{data.exchange_count || 0}</strong>
+              </div>
+              <div>
+                Return credit:{" "}
+                <strong className="text-success">
+                  {formatINR(data.return_credit_paise || 0)}
+                </strong>
+              </div>
+            </div>
+            <p className="text-xs text-ink/55">
+              Original bills remain in sales; returned value is disclosed separately in reports.
+            </p>
+          </div>
+
           <div className="bg-white p-5 rounded-2xl border border-[#E8DFD5] space-y-3">
             <h2 className="font-bold text-lg">Cash count helper (not saved)</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
